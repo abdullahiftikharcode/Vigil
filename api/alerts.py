@@ -206,6 +206,8 @@ def waha_status(url_override: str | None = None, session_override: str | None = 
 
 
 def waha_connect(url_override: str | None = None, session_override: str | None = None, key_override: str | None = None) -> dict[str, Any]:
+    import time
+
     _, w_url, w_sess, _, w_key = _resolve_waha(url_override, session_override, None, key_override)
     if not w_url:
         return {"configured": False, "status": "unconfigured", "detail": "WAHA server URL is not configured."}
@@ -218,10 +220,14 @@ def waha_connect(url_override: str | None = None, session_override: str | None =
             timeout=25.0,
         )
         if r.status_code in (409, 422):
-            httpx.post(f"{w_url}/api/sessions/{w_sess}/start", headers=headers, timeout=25.0)
+            httpx.post(f"{w_url}/api/sessions/{w_sess}/restart", headers=headers, timeout=25.0)
     except Exception as e:
         return {"configured": True, "status": "UNREACHABLE", "session": w_sess, "detail": f"Could not reach WAHA: {type(e).__name__}"}
-    return waha_status(w_url, w_sess, w_key)
+    st = waha_status(w_url, w_sess, w_key)
+    if st.get("status") == "STARTING":
+        time.sleep(2.0)
+        st = waha_status(w_url, w_sess, w_key)
+    return st
 
 
 def waha_disconnect(url_override: str | None = None, session_override: str | None = None, key_override: str | None = None) -> dict[str, Any]:
