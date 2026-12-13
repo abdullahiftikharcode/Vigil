@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   BellRing,
+  BookOpen,
   CheckCircle2,
+  FileText,
   Link2,
   LogOut,
   MessageSquare,
@@ -14,6 +16,7 @@ import {
   Save,
   SlidersHorizontal,
   Trash2,
+  Upload,
   Users,
 } from "lucide-react";
 import { Reveal } from "@/components/Motion";
@@ -22,7 +25,7 @@ import { WakeStatus } from "@/components/WakeStatus";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/format";
 import { useVigil } from "@/lib/store";
-import type { RuntimeConfig, WahaStatus } from "@/lib/types";
+import type { ManualInfo, RuntimeConfig, WahaStatus } from "@/lib/types";
 
 const SENSORS: Array<{ key: keyof RuntimeConfig["baselines"]; label: string; unit: string }> = [
   { key: "volt", label: "Voltage", unit: "V" },
@@ -51,6 +54,11 @@ export default function SettingsPage() {
   const [testingTg, setTestingTg] = useState(false);
   const [testingWa, setTestingWa] = useState(false);
   const [wahaBusy, setWahaBusy] = useState(false);
+  const [manuals, setManuals] = useState<ManualInfo[]>([]);
+  const [totalChunks, setTotalChunks] = useState(0);
+  const [manualBusy, setManualBusy] = useState(false);
+  const [manualNotice, setManualNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const pdfInputRef = useRef<HTMLInputElement>(null);
   const [notice, setNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [tgNotice, setTgNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [waNotice, setWaNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
@@ -69,6 +77,16 @@ export default function SettingsPage() {
       .catch((e) => {
         if (!active) return;
         setNotice({ kind: "err", text: e instanceof Error ? e.message : "Could not load configuration." });
+      });
+    void api
+      .manuals()
+      .then((res) => {
+        if (!active) return;
+        setManuals(res.manuals);
+        setTotalChunks(res.total_chunks);
+      })
+      .catch(() => {
+        /* non-fatal if manuals fail to load initially */
       });
     return () => {
       active = false;
@@ -239,6 +257,43 @@ export default function SettingsPage() {
       setWaNotice({ kind: "err", text: e instanceof Error ? e.message : "Could not disconnect WhatsApp session." });
     } finally {
       setWahaBusy(false);
+    }
+  }
+
+  async function onPdfSelected(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || manualBusy) return;
+    setManualBusy(true);
+    setManualNotice(null);
+    try {
+      const res = await api.uploadManual(file);
+      setManuals(res.manuals);
+      setTotalChunks(res.total_chunks);
+      setManualNotice({
+        kind: "ok",
+        text: `Indexed ${res.added.chunks_added} chunks across ${res.added.pages} pages from ${res.added.name}.`,
+      });
+    } catch (err) {
+      setManualNotice({ kind: "err", text: err instanceof Error ? err.message : "Could not index PDF manual." });
+    } finally {
+      setManualBusy(false);
+    }
+  }
+
+  async function onDeleteManual(name: string) {
+    if (manualBusy) return;
+    setManualBusy(true);
+    setManualNotice(null);
+    try {
+      const res = await api.deleteManual(name);
+      setManuals(res.manuals);
+      setTotalChunks(res.total_chunks);
+      setManualNotice({ kind: "ok", text: `Removed ${name}.` });
+    } catch (err) {
+      setManualNotice({ kind: "err", text: err instanceof Error ? err.message : "Could not remove manual." });
+    } finally {
+      setManualBusy(false);
     }
   }
 
@@ -814,6 +869,82 @@ export default function SettingsPage() {
                   </div>
                 </div>
               </details>
+            </section>
+          </Reveal>
+
+          {/* Machine Manuals (PDF RAG Knowledge Base) */}
+          <Reveal delay={240}>
+            <section className="card flex flex-col gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <BookOpen size={18} aria-hidden="true" />
+                  <h2 className="text-xl font-semibold tracking-[-0.02em]">Machine manuals (RAG knowledge base)</h2>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="chip font-mono text-xs">{totalChunks} chunks indexed</span>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => pdfInputRef.current?.click()}
+                    disabled={manualBusy}
+                  >
+                    <Upload size={14} aria-hidden="true" />
+                    {manualBusy ? "Indexing..." : "Upload PDF"}
+                  </button>
+                  <input
+                    ref={pdfInputRef}
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    className="hidden"
+                    onChange={onPdfSelected}
+                  />
+                </div>
+              </div>
+              <p className="text-sm text-muted">
+                Upload machine manuals (.pdf, up to 20 MB). Vigil extracts text by page, generates multilingual embeddings,
+                and cites exact page numbers in Ask Vigil and auto-generated work orders.
+              </p>
+
+              {manuals.length > 0 && (
+                <ul className="flex flex-col gap-2">
+                  {manuals.map((m) => (
+                    <li
+                      key={m.name}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <FileText size={16} className="shrink-0 text-muted" aria-hidden="true" />
+                        <span className="truncate font-mono font-medium text-ink">{m.name}</span>
+                        <span className={cn("chip text-[11px]", m.builtin ? "bg-pill" : "bg-white")}>
+                          {m.builtin ? "Built-in" : "Custom"}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3 font-mono text-xs text-muted">
+                        <span>{m.pages} pages</span>
+                        <span>{m.chunks} chunks</span>
+                        <span>{m.size_kb >= 1024 ? `${(m.size_kb / 1024).toFixed(1)} MB` : `${m.size_kb} KB`}</span>
+                        {!m.builtin && (
+                          <button
+                            type="button"
+                            onClick={() => void onDeleteManual(m.name)}
+                            disabled={manualBusy}
+                            aria-label={`Remove ${m.name}`}
+                            className="rounded-full p-1 text-muted hover:text-risk-ink disabled:opacity-40"
+                          >
+                            <Trash2 size={13} aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {manualNotice && (
+                <p role="status" className={cn("text-sm", manualNotice.kind === "ok" ? "text-ok-ink" : "text-risk-ink")}>
+                  {manualNotice.text}
+                </p>
+              )}
             </section>
           </Reveal>
 

@@ -25,6 +25,9 @@ Base URL: `NEXT_PUBLIC_API_URL` in the frontend (local default `http://localhost
 | `GET /api/waha/status` | `?waha_url=&waha_session=` | `{"configured": bool, "status": str, "qr": str?, "me": object?}` |
 | `POST /api/waha/connect` | `{"waha_url": str?, "waha_session": str?, "waha_api_key": str?}` | starts WAHA session & returns status/QR |
 | `POST /api/waha/disconnect` | `{"waha_url": str?, "waha_session": str?, "waha_api_key": str?}` | logs out WAHA session |
+| `GET /api/manuals` | | `{"manuals": [ManualInfo], "total_chunks": int}` |
+| `POST /api/manuals` | multipart `file` (`.pdf`, <= 20 MB) | `{"added": {...}, "manuals": [ManualInfo], "total_chunks": int}` |
+| `DELETE /api/manuals/{name}` | | removes custom PDF + rebuilds index |
 
 ## Shapes
 

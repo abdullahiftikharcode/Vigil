@@ -10,6 +10,8 @@ import type {
   HistoryEvent,
   Machine,
   MachinesResponse,
+  ManualInfo,
+  ManualsResponse,
   Metrics,
   RuntimeConfig,
   SensorRow,
@@ -200,7 +202,7 @@ function detailOf(body: unknown, fallback: string): string {
 }
 
 function timeoutFor(path: string): number {
-  if (path.startsWith("/api/voice")) return 120000;
+  if (path.startsWith("/api/voice") || path.startsWith("/api/manuals")) return 120000;
   if (path.startsWith("/api/chat")) return 45000;
   if (path.startsWith("/api/score")) return 60000;
   return 20000;
@@ -347,4 +349,26 @@ export const api = {
 
   wahaDisconnect: (params?: { waha_url?: string; waha_session?: string; waha_api_key?: string }) =>
     call<WahaStatus>("/api/waha/disconnect", json("POST", params ?? {}), () => mock.wahaStatus()),
+
+  manuals: () => call<ManualsResponse>("/api/manuals", undefined, () => mock.manuals()),
+
+  uploadManual: (file: File) => {
+    const fd = new FormData();
+    fd.append("file", file, file.name);
+    return call<{ added: { name: string; pages: number; chunks_added: number; total_chunks: number }; manuals: ManualInfo[]; total_chunks: number }>(
+      "/api/manuals",
+      { method: "POST", body: fd },
+      () => ({
+        added: { name: file.name, pages: 1, chunks_added: 0, total_chunks: 216 },
+        ...mock.manuals(),
+      }),
+    );
+  },
+
+  deleteManual: (name: string) =>
+    call<{ removed: string; manuals: ManualInfo[]; total_chunks: number }>(
+      `/api/manuals/${encodeURIComponent(name)}`,
+      { method: "DELETE" },
+      () => ({ removed: name, ...mock.manuals() }),
+    ),
 };

@@ -9,6 +9,7 @@ import type {
   HistoryEvent,
   Machine,
   MachinesResponse,
+  ManualsResponse,
   Metrics,
   RuntimeConfig,
   SensorRow,
@@ -346,6 +347,13 @@ export const mock = {
 
   wahaStatus(): WahaStatus {
     return { configured: false, enabled: false, status: "unconfigured", qr: null, me: null };
+  },
+
+  manuals(): ManualsResponse {
+    return {
+      manuals: [{ name: "Wilo-Vertical-Turbine-IOM.pdf", size_kb: 2450, pages: 55, chunks: 216, builtin: true }],
+      total_chunks: 216,
+    };
   },
 };
 

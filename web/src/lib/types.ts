@@ -97,6 +97,19 @@ export type WahaStatus = {
   detail?: string | null;
 };
 
+export type ManualInfo = {
+  name: string;
+  size_kb: number;
+  pages: number;
+  chunks: number;
+  builtin: boolean;
+};
+
+export type ManualsResponse = {
+  manuals: ManualInfo[];
+  total_chunks: number;
+};
+
 export type RuntimeConfig = {
   threshold_yellow: number;
   threshold_red: number;

@@ -301,3 +301,42 @@ def waha_connect_route(body: WahaActionBody):
 @app.post("/api/waha/disconnect")
 def waha_disconnect_route(body: WahaActionBody):
     return alerts.waha_disconnect(body.waha_url, body.waha_session, body.waha_api_key)
+
+
+def _ingest():
+    _agent()
+    try:
+        from agent import ingest
+        return ingest
+    except Exception as e:
+        raise HTTPException(503, f"Manual ingest unavailable: {type(e).__name__}: {e}")
+
+
+@app.get("/api/manuals")
+def list_manuals():
+    ing = _ingest()
+    manuals = ing.list_manuals()
+    return {"manuals": manuals, "total_chunks": sum(m["chunks"] for m in manuals)}
+
+
+@app.post("/api/manuals")
+async def upload_manual(file: UploadFile = File(...)):
+    ing = _ingest()
+    data = await file.read()
+    try:
+        added = ing.add_manual(file.filename or "manual.pdf", data)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    except Exception as e:
+        raise HTTPException(502, f"Indexing failed: {type(e).__name__}: {e}")
+    manuals = ing.list_manuals()
+    return {"added": added, "manuals": manuals, "total_chunks": sum(m["chunks"] for m in manuals)}
+
+
+@app.delete("/api/manuals/{name}")
+def delete_manual(name: str):
+    ing = _ingest()
+    if not ing.remove_manual(name):
+        raise HTTPException(404, f"Custom manual '{name}' not found (built-in manuals cannot be deleted).")
+    manuals = ing.list_manuals()
+    return {"removed": name, "manuals": manuals, "total_chunks": sum(m["chunks"] for m in manuals)}
