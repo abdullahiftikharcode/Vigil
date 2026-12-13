@@ -1,23 +1,167 @@
+<p align="center">
+  <img src="docs/assets/vigil-banner.jpg" alt="Vigil — AI Maintenance Engineer for Pakistani Factories" width="680">
+</p>
+
 # Vigil
 
-An AI maintenance engineer for Pakistani factories. Vigil predicts which machine will fail, guides the floor technician to the fix in Urdu or English, and writes the work order and supervisor alert automatically.
+**Vigil is the AI maintenance engineer for Pakistani factories that predicts failures 24 hours ahead, guides repairs in Urdu or English, and automates work orders and alerts.**
 
-Built for The Infinity Hack '26, AI Track.
+<p align="center">
+  <a href="https://vigil-seven-psi.vercel.app/"><img src="https://img.shields.io/badge/Live_App-vigil-A7F374?style=flat&labelColor=1F201C" alt="Live App"></a>
+  <a href="https://abdullahiftikharcode--vigil-api-web.us-east.modal.run/api/health"><img src="https://img.shields.io/badge/API-Modal_FastAPI-CEE3FF?style=flat&labelColor=1F201C" alt="Live API"></a>
+  <a href="ml/artifacts/metrics.json"><img src="https://img.shields.io/badge/Test_F1-0.974-0E9F6E?style=flat&labelColor=1F201C" alt="Test F1 0.974"></a>
+  <a href="docs/PLAN.md"><img src="https://img.shields.io/badge/Architecture-ICM-1F201C?style=flat" alt="ICM Architecture"></a>
+  <a href="Infinity_Hack_26_AI_Track_Problem_Statement.pdf"><img src="https://img.shields.io/badge/Infinity_Hack_'26-AI_Track-F97316?style=flat&labelColor=1F201C" alt="Infinity Hack 26 AI Track"></a>
+</p>
 
-## Architecture
+Built for [The Infinity Hack '26 (AI Track)](Infinity_Hack_26_AI_Track_Problem_Statement.pdf), Vigil replaces paper registers, unread 500-page English manuals, and reactive breakdowns with a live health dashboard, a page-cited RAG technician assistant, and zero-touch supervisor alerts via Telegram and WhatsApp.
 
-See [CONTEXT.md](CONTEXT.md) for the system in one screen and [AGENTS.md](AGENTS.md) for where everything lives. The model and the app meet at one interface: [_shared/prediction-contract.md](_shared/prediction-contract.md).
+> [!NOTE]
+> **Live Demo:** Open **[vigil-seven-psi.vercel.app](https://vigil-seven-psi.vercel.app/)** (first backend wake after 5 idle minutes takes ~25 s on Modal free tier while preloading the manual index; the dashboard shows a live wake status indicator).
 
-## Setup
+---
 
+## How It Works
+
+```text
+Sensor telemetry (48h / live CSV) ──► ml/predict() ──► Risk / Watch / OK + Plain-English Reasons
+                                           │
+                                           ▼
+Floor technician (Urdu / English mic) ─► agent/ ──┬─ Wilo Manual RAG (216 chunks, page citations)
+                                                  ├─ 90-day Repair & Error History Search
+                                                  └─ Auto Work Order + Telegram / WhatsApp (WAHA)
 ```
-pip install -r requirements.txt
-python ml/check.py
+
+| Capability | What Vigil Ships |
+|---|---|
+| **24h Failure & Component Prediction** | Dual `HistGradientBoostingClassifier` trained on Azure Predictive Maintenance (`876,100` hourly rows, `100` machines) with time-based split (`F1: 0.974`, `ROC-AUC: 0.9998`) and live single-row anomaly guard ([`ml/predict.py`](ml/predict.py)). |
+| **Page-Cited Manual Q&A (RAG)** | Indexes the 55-page Wilo pump IOM manual (`216` chunks) using `PyMuPDF` and `all-MiniLM-L6-v2`, always placing lockout/tagout safety first with verifiable page citations ([`agent/ingest.py`](agent/ingest.py)). |
+| **Urdu, Roman Urdu & English Voice** | Live streaming browser preview paired with Groq Whisper (`whisper-large-v3-turbo` + `whisper-large-v3` Urdu pass), strictly locked to English and Urdu script with automatic Devanagari-to-Urdu conversion ([`agent/core.py`](agent/core.py)). |
+| **Dual LLM Resilience** | Automatic fallback between Google Gemini and Groq so rate limits never stall a floor technician ([`agent/llm.py`](agent/llm.py)). |
+| **Auto Work Orders & Dual Alerts** | Automatically opens prioritized work orders on newly-red machines, rotates assignments across the roster, and notifies supervisors via **Telegram Bot API** and **WhatsApp ([WAHA](https://waha.devlike.pro/))** ([`api/alerts.py`](api/alerts.py)). |
+| **Live Runtime Settings (`/settings`)** | Tune Watch/Risk probability cut-offs, sudden-spike sensitivity, sensor baselines, technician roster, and alert channels in the UI with instant fleet re-scoring ([`api/config.py`](api/config.py)). |
+
+---
+
+## Quickstart (Local Setup)
+
+**Prerequisites:** Python `3.11+`, Node.js `20+`, and free API keys for [Google Gemini](https://aistudio.google.com/) and [Groq](https://console.groq.com/).
+
+### 1. Clone and configure environment
+
+```bash
+git clone https://github.com/abdullahiftikharcode/Vigil.git
+cd Vigil
 ```
 
-Full setup and run steps will be added as the app lands.
+Create `.env` in the repo root (gitignored, never committed):
+
+```env
+GEMINI_API_KEY=your_gemini_api_key
+GEMINI_MODEL=gemini-3.5-flash-lite
+GROQ_API_KEY=your_groq_api_key
+
+# Optional supervisor alerts
+TELEGRAM_BOT_TOKEN=your_bot_token
+TELEGRAM_CHAT_ID=your_chat_id
+WAHA_URL=http://localhost:3001
+WAHA_SESSION=default
+WAHA_CHAT_ID=923001234567
+```
+
+### 2. Install dependencies & build the manual index
+
+```bash
+pip install -r api/requirements.txt
+python -m agent.ingest
+```
+
+Expected output:
+
+```text
+{'chunks': 216}
+```
+
+### 3. Run the backend and dashboard
+
+```bash
+# Terminal 1: FastAPI backend (port 8000)
+python -m uvicorn api.main:app --port 8000 --reload
+
+# Terminal 2: Next.js dashboard (port 3000)
+cd web
+npm install
+NEXT_PUBLIC_API_URL=http://localhost:8000 npm run dev
+```
+
+Open **http://localhost:3000** in your browser.
+
+---
+
+## Verify Everything
+
+Every module enforces its own contract via an automated check script:
+
+```bash
+python -m ml.check      # validates sample, single-row, and unseen machine IDs
+python -m agent.check   # validates English, Roman Urdu, and Urdu RAG + citations
+python -m api.check     # validates all FastAPI endpoints, auto-WOs, config & CORS
+cd web && npm run lint && npx tsc --noEmit && npm run build
+```
+
+<details>
+<summary>Retrain the ML model from raw Kaggle data (optional — pre-trained artifacts are committed)</summary>
+
+1. Configure Kaggle credentials (`~/.kaggle/kaggle.json`) and download the dataset per [`_shared/dataset.md`](_shared/dataset.md):
+
+```bash
+kaggle datasets download -d arnabbiswas1/microsoft-azure-predictive-maintenance -p data/raw --unzip
+```
+
+2. Rebuild `ml/artifacts/` (`model.pkl`, `thresholds.json`, `metrics.json`) and `data/sample/`:
+
+```bash
+python -m ml.train
+```
+
+</details>
+
+---
+
+## Model Evaluation (Time-Based Split)
+
+Evaluated strictly on future unseen months (**Train:** Jan–Aug 2015, `582,600` rows · **Test:** Sep–Dec 2015, `293,500` rows) from [`ml/artifacts/metrics.json`](ml/artifacts/metrics.json) at `threshold_red = 0.60`:
+
+| Metric | Score | Per-Component Classifier | F1 |
+|---|---|---|---|
+| **Precision** | `0.9644` | `comp1` | `0.9995` |
+| **Recall** | `0.9835` | `comp2` | `0.9983` |
+| **F1 Score** | `0.9739` | `comp3` | `0.9957` |
+| **ROC-AUC** | `0.9998` | `comp4` | `1.0000` |
+
+---
+
+## Architecture & Repository Map
+
+Vigil follows **ICM (Interpretable Context Methodology)**: every module owns one job, documents its contract in `CONTEXT.md`, and shares interfaces only through [`_shared/`](_shared/).
+
+| Folder | Responsibility | Key Files |
+|---|---|---|
+| [`_shared/`](_shared/) | Cross-module contracts & design tokens | [`prediction-contract.md`](_shared/prediction-contract.md), [`api-contract.md`](_shared/api-contract.md), [`design.md`](_shared/design.md), [`dataset.md`](_shared/dataset.md) |
+| [`ml/`](ml/) | Feature engineering, training, `predict()` | [`features.py`](ml/features.py), [`train.py`](ml/train.py), [`predict.py`](ml/predict.py), [`check.py`](ml/check.py) |
+| [`agent/`](agent/) | PDF RAG, repair history, Urdu/EN voice | [`ingest.py`](agent/ingest.py), [`core.py`](agent/core.py), [`lang.py`](agent/lang.py), [`llm.py`](agent/llm.py) |
+| [`api/`](api/) | FastAPI server, work orders, alerts, Modal | [`main.py`](api/main.py), [`state.py`](api/state.py), [`config.py`](api/config.py), [`alerts.py`](api/alerts.py), [`modal_app.py`](api/modal_app.py) |
+| [`web/`](web/) | Next.js dashboard, chat, work orders, settings | [`Dashboard.tsx`](web/src/components/Dashboard.tsx), [`Chat.tsx`](web/src/components/Chat.tsx), [`settings/page.tsx`](web/src/app/settings/page.tsx) |
+| [`data/`](data/) | Committed 7-day sample (`raw/` gitignored) | [`sample/`](data/sample/), [`CONTEXT.md`](data/CONTEXT.md) |
+| [`docs/`](docs/) | Phased plan & handoff notes | [`PLAN.md`](docs/PLAN.md), [`handoff-ml.md`](docs/handoff-ml.md), [`handoff-next.md`](docs/handoff-next.md) |
+
+---
 
 ## Team
 
-- Ahmad (ahmad1036): agent, dashboard, deployment
-- [ML owner]: failure-prediction model
+- **Ahmad** (`ahmad1036`) — RAG & Urdu/English voice agent, FastAPI & Modal architecture, Next.js UI & design system
+- **Muhammad Abdullah** ([@abdullahiftikharcode](https://github.com/abdullahiftikharcode)) — Failure-prediction ML pipeline & evaluation, Modal/Vercel deployment cutover, Telegram & WAHA WhatsApp alerts, live Settings panel
+
+## License
+
+Built for The Infinity Hack '26 (AI Track). No separate `LICENSE` file is currently attached; contact the authors before redistributing.
