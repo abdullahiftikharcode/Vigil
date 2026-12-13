@@ -318,9 +318,11 @@ def transcribe(audio_bytes: bytes, filename: str = "audio.webm", language: str |
     first = _whisper(client, filename, audio_bytes, model=llm.WHISPER_MODEL)
     text = (getattr(first, "text", None) or "").strip()
     heard = (getattr(first, "language", None) or "").strip().lower()
-    is_english = heard in {"english", "en"} and not _has_devanagari(text) and not _has_urdu_script(text)
-    if is_english and text and detect_language(text, use_llm=False) != "roman_ur":
-        return {"text": text, "language": "en"}
+    latin_only = bool(text) and not _has_devanagari(text) and not _has_urdu_script(text)
+    if latin_only:
+        detected = detect_language(text, use_llm=heard not in {"english", "en"})
+        if detected == "en" and (heard in {"english", "en"} or len(text.split()) >= 2):
+            return {"text": text, "language": "en"}
     if not text and heard in {"english", "en"}:
         return {"text": "", "language": "en"}
 

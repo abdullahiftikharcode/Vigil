@@ -404,7 +404,9 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
           const sr = new SR();
           sr.continuous = true;
           sr.interimResults = true;
-          sr.lang = voiceLangRef.current === "en" ? "en-US" : "ur-PK";
+          // Web Speech requires one fixed locale: only pin ur-PK when Urdu is explicitly chosen,
+          // so Auto mode never renders spoken English in Urdu script before Whisper refines it.
+          sr.lang = voiceLangRef.current === "ur" ? "ur-PK" : "en-US";
           sr.onresult = (ev) => {
             let txt = "";
             for (let i = 0; i < ev.results.length; i++) {
