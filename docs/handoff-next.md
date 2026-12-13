@@ -36,10 +36,7 @@ Written 13 Dec 2026, late night. Submission is 14 Dec, 4:00 PM; code freeze 5:00
    The old work orders don't carry over, which is fine.
 1. **ML model:** the ML owner merges `ml/` artifacts and `data/sample/` (see `docs/handoff-ml.md`). Run `python ml/check.py`, then redeploy Modal. Until then, scores come from a heuristic stub on synthetic data.
 2. **Telegram alerts:** create a bot with @BotFather, then add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` to the Modal secret in `api/modal_app.py` (`_env` keys) and redeploy. The code in `api/alerts.py` is ready.
-3. **Pill pinch (the "divot") and responsiveness are unfinished.** The pinch doesn't look right yet. Likely causes, found by reading the code (not checked visually):
-   - The neck is a separate stretched SVG (`preserveAspectRatio="none"`, 0.875em tall) between the tile (1.22em) and the word block (1.25em). Its curves don't flow out of their 0.28em corners, which leaves seams and notches.
-   - Suggested fix: draw tile + neck + block as **one** SVG path behind the content, sized from the measured word width; make both blocks the same height; use tangent-continuous curves with a pinch at least 0.4em deep; cross-fade the fill colour; and animate the width with the existing Slot.
-   - Then check phones at 320–430 px, tablet and desktop for overflow.
+3. **Responsive check not done.** Check phones at 320–430 px, tablet and desktop for overflow. The pill pinch was fixed on 14 Dec: the tile and dip are now one SVG path (`StatusPill.tsx`).
 4. **Submission material:** README (setup, architecture, team names), a 3-minute demo video, and a 5-slide deck.
 5. **Repo:** make it public before submission (repo owner).
 6. **Modal access:** Ahmad adds you under modal.com → workspace settings → Members.
