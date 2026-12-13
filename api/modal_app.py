@@ -23,6 +23,7 @@ image = (
     .pip_install(
         "fastapi", "uvicorn[standard]", "pandas", "numpy", "python-dotenv", "httpx",
         "python-multipart", "google-genai", "groq", "pymupdf", "sentence-transformers",
+        "scikit-learn==1.8.0", "joblib",
     )
     .env({"HF_HOME": "/app/.hf", "PYTHONPATH": APP_DIR, "PYTHONUNBUFFERED": "1"})
     .add_local_dir(ROOT / "_shared", f"{APP_DIR}/_shared", copy=True)
