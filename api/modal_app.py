@@ -22,6 +22,10 @@ if not os.getenv("MODAL_IS_REMOTE") and (ROOT / ".env").exists():
             "GROQ_API_KEY",
             "TELEGRAM_BOT_TOKEN",
             "TELEGRAM_CHAT_ID",
+            "WAHA_URL",
+            "WAHA_API_KEY",
+            "WAHA_SESSION",
+            "WAHA_CHAT_ID",
         )
         if _vals.get(k)
     }

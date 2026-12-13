@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import threading
 from pathlib import Path
 from typing import Any
@@ -49,6 +50,11 @@ def defaults() -> dict[str, Any]:
         "roster": _default_roster(),
         "telegram_enabled": True,
         "telegram_chat_id": "",
+        "waha_enabled": bool(os.getenv("WAHA_URL")),
+        "waha_url": os.getenv("WAHA_URL", "").strip().rstrip("/"),
+        "waha_session": os.getenv("WAHA_SESSION", "default").strip() or "default",
+        "waha_chat_id": os.getenv("WAHA_CHAT_ID", "").strip(),
+        "waha_api_key": "",
         "default_voice_lang": "auto",
     }
 
@@ -83,6 +89,18 @@ def _merge_into(target: dict[str, Any], patch: dict[str, Any]) -> None:
         target["telegram_enabled"] = bool(patch["telegram_enabled"])
     if "telegram_chat_id" in patch and patch["telegram_chat_id"] is not None:
         target["telegram_chat_id"] = str(patch["telegram_chat_id"]).strip()
+    if "waha_enabled" in patch and patch["waha_enabled"] is not None:
+        target["waha_enabled"] = bool(patch["waha_enabled"])
+    if "waha_url" in patch and patch["waha_url"] is not None:
+        target["waha_url"] = str(patch["waha_url"]).strip().rstrip("/")
+    if "waha_session" in patch and patch["waha_session"] is not None:
+        target["waha_session"] = str(patch["waha_session"]).strip() or "default"
+    if "waha_chat_id" in patch and patch["waha_chat_id"] is not None:
+        target["waha_chat_id"] = str(patch["waha_chat_id"]).strip()
+    if "waha_api_key" in patch and patch["waha_api_key"] is not None:
+        val = str(patch["waha_api_key"]).strip()
+        if val != "__KEEP__":
+            target["waha_api_key"] = val
     if patch.get("default_voice_lang") in ("auto", "en", "ur"):
         target["default_voice_lang"] = patch["default_voice_lang"]
 
@@ -118,6 +136,8 @@ def update(patch: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(f"Baseline for {s} must be positive")
         if not candidate["roster"]:
             raise ValueError("Technician roster cannot be empty")
+        if candidate["waha_url"] and not candidate["waha_url"].startswith(("http://", "https://")):
+            raise ValueError("WAHA URL must start with http:// or https://")
 
         _cfg.clear()
         _cfg.update(candidate)

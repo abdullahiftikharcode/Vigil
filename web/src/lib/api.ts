@@ -319,10 +319,16 @@ export const api = {
 
   resetConfig: () => call<ConfigResponse>("/api/config/reset", json("POST", {}), () => mock.resetConfig()),
 
-  testAlert: (chatId?: string) =>
+  testAlert: (params?: {
+    channel?: "telegram" | "waha";
+    chat_id?: string;
+    waha_url?: string;
+    waha_session?: string;
+    waha_api_key?: string;
+  }) =>
     call<{ ok: boolean; detail: string }>(
       "/api/config/test-alert",
-      json("POST", chatId ? { chat_id: chatId } : {}),
+      json("POST", params ?? {}),
       () => mock.testAlert(),
     ),
 };

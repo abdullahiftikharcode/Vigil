@@ -71,11 +71,20 @@ class ConfigPatchBody(BaseModel):
     roster: Optional[list[str]] = None
     telegram_enabled: Optional[bool] = None
     telegram_chat_id: Optional[str] = None
+    waha_enabled: Optional[bool] = None
+    waha_url: Optional[str] = None
+    waha_session: Optional[str] = None
+    waha_chat_id: Optional[str] = None
+    waha_api_key: Optional[str] = None
     default_voice_lang: Optional[str] = None
 
 
 class TestAlertBody(BaseModel):
+    channel: str = "telegram"
     chat_id: Optional[str] = None
+    waha_url: Optional[str] = None
+    waha_session: Optional[str] = None
+    waha_api_key: Optional[str] = None
 
 
 def _agent():
@@ -213,10 +222,16 @@ def update_work_order(wo_id: str, body: WOStatusBody):
 
 
 def _config_payload() -> dict:
+    raw = runtime_config.get()
+    has_key = bool(raw.get("waha_api_key") or os.getenv("WAHA_API_KEY"))
+    # Never echo stored WAHA API key back to the browser
+    safe = {**raw, "waha_api_key": "__KEEP__" if raw.get("waha_api_key") else ""}
     return {
-        "config": runtime_config.get(),
+        "config": safe,
         "telegram_configured": bool(os.getenv("TELEGRAM_BOT_TOKEN")),
         "default_chat_id_set": bool(os.getenv("TELEGRAM_CHAT_ID")),
+        "waha_api_key_set": has_key,
+        "waha_status": alerts.waha_status(),
     }
 
 
@@ -245,5 +260,11 @@ def reset_config():
 
 @app.post("/api/config/test-alert")
 def test_alert(body: TestAlertBody):
-    ok, detail = alerts.send_test_alert(body.chat_id)
+    ok, detail = alerts.send_test_alert(
+        channel=body.channel,
+        chat_id_override=body.chat_id,
+        waha_url=body.waha_url,
+        waha_session=body.waha_session,
+        waha_api_key=body.waha_api_key,
+    )
     return {"ok": ok, "detail": detail}

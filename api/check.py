@@ -122,6 +122,9 @@ def main() -> None:
     import os
     os.environ.pop("TELEGRAM_BOT_TOKEN", None)
     os.environ.pop("TELEGRAM_CHAT_ID", None)
+    os.environ.pop("WAHA_URL", None)
+    os.environ.pop("WAHA_CHAT_ID", None)
+    os.environ.pop("WAHA_API_KEY", None)
 
     c = TestClient(api_main.app)
 

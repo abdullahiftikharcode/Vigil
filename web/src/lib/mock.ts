@@ -317,6 +317,8 @@ export const mock = {
       config: { ...mockCfg, baselines: { ...mockCfg.baselines }, roster: [...mockCfg.roster] },
       telegram_configured: false,
       default_chat_id_set: false,
+      waha_api_key_set: false,
+      waha_status: { configured: false, enabled: false, status: "unconfigured" },
     };
   },
 
@@ -349,6 +351,11 @@ function defaultMockCfg(): RuntimeConfig {
     roster: [...ROSTER],
     telegram_enabled: true,
     telegram_chat_id: "",
+    waha_enabled: false,
+    waha_url: "",
+    waha_session: "default",
+    waha_chat_id: "",
+    waha_api_key: "",
     default_voice_lang: "auto",
   };
 }

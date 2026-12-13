@@ -18,10 +18,10 @@ Base URL: `NEXT_PUBLIC_API_URL` in the frontend (local default `http://localhost
 | `GET /api/work-orders` | | `{"work_orders": [WorkOrder]}` newest first |
 | `POST /api/work-orders` | `{"machine_id": int, "problem": str?}` | `WorkOrder` (generated from the machine's prediction + manual steps) |
 | `PATCH /api/work-orders/{id}` | `{"status": "open"\|"done"}` | updated `WorkOrder` |
-| `GET /api/config` | | `{"config": RuntimeConfig, "telegram_configured": bool, "default_chat_id_set": bool}` |
+| `GET /api/config` | | `{"config": RuntimeConfig, "telegram_configured": bool, "default_chat_id_set": bool, "waha_api_key_set": bool, "waha_status": {...}}` |
 | `PUT /api/config` | partial `RuntimeConfig` | updated config + re-scored `"machines"` |
 | `POST /api/config/reset` | | reset `RuntimeConfig` + re-scored `"machines"` |
-| `POST /api/config/test-alert` | `{"chat_id": str?}` | `{"ok": bool, "detail": str}` |
+| `POST /api/config/test-alert` | `{"channel": "telegram"\|"waha", "chat_id": str?, ...}` | `{"ok": bool, "detail": str}` |
 
 ## Shapes
 

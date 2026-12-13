@@ -100,6 +100,11 @@ export type RuntimeConfig = {
   roster: string[];
   telegram_enabled: boolean;
   telegram_chat_id: string;
+  waha_enabled: boolean;
+  waha_url: string;
+  waha_session: string;
+  waha_chat_id: string;
+  waha_api_key: string;
   default_voice_lang: "auto" | "en" | "ur";
 };
 
@@ -107,5 +112,7 @@ export type ConfigResponse = {
   config: RuntimeConfig;
   telegram_configured: boolean;
   default_chat_id_set: boolean;
+  waha_api_key_set: boolean;
+  waha_status: { configured: boolean; enabled: boolean; status: string };
   machines?: Machine[];
 };
