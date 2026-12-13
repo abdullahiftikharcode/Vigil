@@ -84,7 +84,7 @@ export function StatusPill({ counts, total }: { counts: Counts; total: number })
 
   return (
     <h1
-      className="text-[40px] font-medium leading-[1.05] tracking-[-0.04em] sm:text-[64px]"
+      className="text-[32px] font-medium leading-[1.05] tracking-[-0.04em] min-[380px]:text-[40px] sm:text-[64px]"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
