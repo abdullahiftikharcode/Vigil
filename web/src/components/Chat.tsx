@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCircle2, ChevronDown, History, Mic, Plus, Send, Square, Trash2, Wrench } from "lucide-react";
+import { CheckCircle2, ChevronDown, History, MessageCircle, Mic, Plus, Search, Send, Square, Trash2, Wrench, X } from "lucide-react";
 import { Collapse } from "./Motion";
 import { WakeStatus } from "./WakeStatus";
 import { api } from "@/lib/api";
@@ -210,6 +210,8 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
   const [threadId, setThreadId] = useState<string>(() => newThreadId());
   const [threads, setThreads] = useState<ChatThread[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyQuery, setHistoryQuery] = useState("");
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [rec, setRec] = useState<"idle" | "recording" | "transcribing">("idle");
   const [liveText, setLiveText] = useState("");
@@ -277,6 +279,20 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
     setHistoryOpen(false);
     nextId.current = 1;
   }
+
+  useEffect(() => {
+    if (!historyOpen) return;
+    setHistoryQuery("");
+    const t = setTimeout(() => searchInputRef.current?.focus(), 20);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setHistoryOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [historyOpen]);
 
   function loadThread(t: ChatThread) {
     setThreadId(t.id);
@@ -561,59 +577,128 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
         </div>
       </div>
 
-      <Collapse open={historyOpen}>
-        <div className="mb-1 rounded-2xl border border-line bg-surface p-3">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wide text-muted">Recent conversations</span>
-            {threads.length > 0 && (
-              <button type="button" onClick={clearHistory} className="text-xs text-muted underline underline-offset-2 hover:text-risk-ink">
-                Clear all
+      {historyOpen && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-16 sm:pt-24">
+          <button
+            type="button"
+            aria-label="Close chat history"
+            tabIndex={-1}
+            onClick={() => setHistoryOpen(false)}
+            className="backdrop-in fixed inset-0 bg-[rgba(31,32,28,0.34)]"
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Chat history"
+            className="rise relative z-10 w-full max-w-[560px] overflow-hidden rounded-2xl border border-line bg-white shadow-[0_24px_60px_-20px_rgba(31,32,28,0.35)]"
+          >
+            <div className="flex items-center gap-2.5 border-b border-line px-4 py-3">
+              <Search size={16} className="shrink-0 text-muted" aria-hidden="true" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                placeholder="Search chats..."
+                value={historyQuery}
+                onChange={(e) => setHistoryQuery(e.target.value)}
+                className="min-w-0 flex-1 bg-transparent text-[15px] text-ink placeholder:text-[#8a8c85] focus:outline-none"
+              />
+              <button
+                type="button"
+                aria-label="Close chat history"
+                onClick={() => setHistoryOpen(false)}
+                className="rounded-lg p-1 text-muted transition-colors hover:bg-surface hover:text-ink"
+              >
+                <X size={16} aria-hidden="true" />
               </button>
-            )}
-          </div>
-          {threads.length === 0 ? (
-            <p className="py-2 text-xs text-muted">No saved conversations yet. Your chats are tracked here automatically.</p>
-          ) : (
-            <ul className="flex max-h-56 flex-col gap-1.5 overflow-y-auto">
-              {threads.map((t) => {
-                const active = t.id === threadId && msgs.length > 0;
-                const isUrdu = URDU_RE.test(t.title);
-                return (
-                  <li
-                    key={t.id}
-                    className={cn(
-                      "flex items-center gap-2 rounded-xl border px-3 py-2 text-sm transition-colors",
-                      active ? "border-ink bg-white" : "border-line bg-white/70 hover:bg-white",
-                    )}
+            </div>
+
+            <div className="max-h-[62vh] overflow-y-auto p-2">
+              <button
+                type="button"
+                onClick={startNewChat}
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-ink transition-colors hover:bg-surface"
+              >
+                <span className="grid h-6 w-6 place-items-center rounded-lg bg-lime/70 text-ink">
+                  <Plus size={14} aria-hidden="true" />
+                </span>
+                <span>New chat</span>
+              </button>
+
+              <div className="mt-2 flex items-center justify-between px-3 py-1.5">
+                <span className="text-xs font-medium text-muted">Recent chats</span>
+                {threads.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={clearHistory}
+                    className="text-xs text-muted underline underline-offset-2 hover:text-risk-ink"
                   >
-                    <button
-                      type="button"
-                      onClick={() => loadThread(t)}
-                      className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left"
-                    >
-                      <span dir="auto" className={cn("truncate font-medium text-ink", isUrdu && "urdu !leading-[1.8]")}>
-                        {t.title}
-                      </span>
-                      <span className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] text-muted">
-                        {t.machineId !== "" && <span className="chip !px-2 !py-0 text-[11px]">{machineLabel(t.machineId)}</span>}
-                        <span>{fmtDate(t.updatedAt)}</span>
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => deleteThread(t.id)}
-                      aria-label="Delete conversation"
-                      className="shrink-0 rounded-full p-1 text-muted hover:text-risk-ink"
-                    >
-                      <Trash2 size={13} aria-hidden="true" />
-                    </button>
-                  </li>
+                    Clear all
+                  </button>
+                )}
+              </div>
+
+              {(() => {
+                const q = historyQuery.trim().toLowerCase();
+                const filtered = q
+                  ? threads.filter(
+                      (t) =>
+                        t.title.toLowerCase().includes(q) ||
+                        (t.machineId !== "" && machineLabel(t.machineId).toLowerCase().includes(q)),
+                    )
+                  : threads;
+
+                if (filtered.length === 0) {
+                  return (
+                    <p className="px-3 py-6 text-center text-sm text-muted">
+                      {threads.length === 0 ? "No conversations yet." : "No matching chats."}
+                    </p>
+                  );
+                }
+
+                return (
+                  <ul className="flex flex-col gap-0.5">
+                    {filtered.map((t) => {
+                      const active = t.id === threadId && msgs.length > 0;
+                      const isUrdu = URDU_RE.test(t.title);
+                      return (
+                        <li
+                          key={t.id}
+                          className={cn(
+                            "group flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm transition-colors",
+                            active ? "bg-surface font-medium" : "hover:bg-surface",
+                          )}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => loadThread(t)}
+                            className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                          >
+                            <MessageCircle size={16} className="shrink-0 text-muted" aria-hidden="true" />
+                            <span dir="auto" className={cn("min-w-0 flex-1 truncate text-ink", isUrdu && "urdu !leading-[1.8]")}>
+                              {t.title}
+                            </span>
+                            {t.machineId !== "" && (
+                              <span className="chip shrink-0 !px-2 !py-0 font-mono text-[11px]">{machineLabel(t.machineId)}</span>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteThread(t.id)}
+                            aria-label="Delete conversation"
+                            className="shrink-0 rounded-lg p-1 text-muted opacity-70 transition-opacity hover:text-risk-ink sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
+                          >
+                            <Trash2 size={14} aria-hidden="true" />
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 );
-              })}
-            </ul>
-          )}
+              })()}
+            </div>
+          </div>
         </div>
-      </Collapse>
+      )}
 
       <div className="flex min-h-[260px] flex-col gap-3" role="log" aria-live="polite" aria-label="Conversation">
         {msgs.length === 0 && (
