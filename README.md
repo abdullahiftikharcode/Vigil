@@ -34,7 +34,7 @@ Floor technician (Urdu / English mic) ─► agent/ ──┬─ Manual RAG (Wil
 
 | Capability | What Vigil Ships |
 |---|---|
-| **24h Failure & Component Prediction** | Dual `HistGradientBoostingClassifier` trained on Azure Predictive Maintenance (`876,100` hourly rows, `100` machines) with time-based split (`F1: 0.974`, `ROC-AUC: 0.9998`), live CSV upload/paste, and single-row anomaly guard ([`ml/predict.py`](ml/predict.py)). |
+| **24h Failure & Component Prediction** | Dual `HistGradientBoostingClassifier` trained on the **Microsoft Azure Predictive Maintenance** main dataset (`876,100` hourly rows, `100` machines, [dataset details](_shared/dataset.md)) with time-based split (`F1: 0.974`, `ROC-AUC: 0.9998`), live CSV upload/paste, and single-row anomaly guard ([`ml/predict.py`](ml/predict.py)). |
 | **Page-Cited Manual Q&A (RAG) + PDF Upload** | Pre-indexes the 55-page Wilo pump manual (`216` chunks) using `PyMuPDF` and `paraphrase-multilingual-MiniLM-L12-v2`, and lets users upload custom machine PDFs (up to 20 MB) in `/settings` persisted across wakes ([`agent/ingest.py`](agent/ingest.py)). |
 | **Urdu, Roman Urdu & English Voice + History** | Live streaming browser transcription + Groq Whisper (`whisper-large-v3-turbo` + `whisper-large-v3` Urdu pass) locked to English and Urdu script, plus a searchable chat history modal in `/ask` ([`agent/core.py`](agent/core.py), [`Chat.tsx`](web/src/components/Chat.tsx)). |
 | **Dual LLM Resilience** | Automatic fallback between Google Gemini and Groq so rate limits never stall a floor technician ([`agent/llm.py`](agent/llm.py)). |
@@ -130,7 +130,7 @@ python -m ml.train
 
 ## Model Evaluation (Time-Based Split)
 
-Evaluated strictly on future unseen months (**Train:** Jan–Aug 2015, `582,600` rows · **Test:** Sep–Dec 2015, `293,500` rows) from [`ml/artifacts/metrics.json`](ml/artifacts/metrics.json) at `threshold_red = 0.60`:
+Trained on the **Microsoft Azure Predictive Maintenance** main dataset (`arnabbiswas1/microsoft-azure-predictive-maintenance`) and evaluated strictly on future unseen months (**Train:** Jan–Aug 2015, `582,600` rows · **Test:** Sep–Dec 2015, `293,500` rows) from [`ml/artifacts/metrics.json`](ml/artifacts/metrics.json) at `threshold_red = 0.60`:
 
 | Metric | Score | Per-Component Classifier | F1 |
 |---|---|---|---|
