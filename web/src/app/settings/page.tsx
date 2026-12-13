@@ -157,10 +157,17 @@ export default function SettingsPage() {
     if (!cfg || testingTg) return;
     setTestingTg(true);
     setTgNotice(null);
+    const extra = newTgChat.trim();
+    const chats = extra && !cfg.telegram_chat_ids.includes(extra) ? [...cfg.telegram_chat_ids, extra] : cfg.telegram_chat_ids;
+    if (extra && !cfg.telegram_chat_ids.includes(extra)) {
+      setCfg({ ...cfg, telegram_chat_ids: chats });
+      setNewTgChat("");
+      void api.updateConfig({ telegram_chat_ids: chats });
+    }
     try {
       const res = await api.testAlert({
         channel: "telegram",
-        chat_ids: cfg.telegram_chat_ids,
+        chat_ids: chats,
         telegram_bot_token: cfg.telegram_bot_token.trim() || undefined,
       });
       setTgNotice({ kind: res.ok ? "ok" : "err", text: res.detail });
@@ -175,10 +182,17 @@ export default function SettingsPage() {
     if (!cfg || testingWa) return;
     setTestingWa(true);
     setWaNotice(null);
+    const extra = newWaPhone.trim();
+    const chats = extra && !cfg.waha_chat_ids.includes(extra) ? [...cfg.waha_chat_ids, extra] : cfg.waha_chat_ids;
+    if (extra && !cfg.waha_chat_ids.includes(extra)) {
+      setCfg({ ...cfg, waha_chat_ids: chats });
+      setNewWaPhone("");
+      void api.updateConfig({ waha_chat_ids: chats });
+    }
     try {
       const res = await api.testAlert({
         channel: "waha",
-        chat_ids: cfg.waha_chat_ids,
+        chat_ids: chats,
         waha_url: cfg.waha_url.trim() || undefined,
         waha_session: cfg.waha_session.trim() || undefined,
         waha_api_key: cfg.waha_api_key.trim() || undefined,
@@ -232,13 +246,24 @@ export default function SettingsPage() {
     if (!cfg) return;
     const item = value.trim();
     if (!item || cfg[field].includes(item)) return;
-    setCfg({ ...cfg, [field]: [...cfg[field], item] });
+    const next = [...cfg[field], item];
+    setCfg({ ...cfg, [field]: next });
     clear();
+    if (field === "telegram_chat_ids" || field === "waha_chat_ids") {
+      void api.updateConfig({ [field]: next }).then(() => {
+        if (field === "waha_chat_ids") setWaNotice({ kind: "ok", text: `Saved WhatsApp recipient ${item}.` });
+        else setTgNotice({ kind: "ok", text: `Saved Telegram chat ID ${item}.` });
+      });
+    }
   }
 
   function removeItem(field: "roster" | "telegram_chat_ids" | "waha_chat_ids", value: string, minLen = 0) {
     if (!cfg || cfg[field].length <= minLen) return;
-    setCfg({ ...cfg, [field]: cfg[field].filter((x) => x !== value) });
+    const next = cfg[field].filter((x) => x !== value);
+    setCfg({ ...cfg, [field]: next });
+    if (field === "telegram_chat_ids" || field === "waha_chat_ids") {
+      void api.updateConfig({ [field]: next });
+    }
   }
 
   const yellowPct = cfg ? Math.round(cfg.threshold_yellow * 100) : 30;
@@ -729,7 +754,7 @@ export default function SettingsPage() {
                     type="button"
                     className="btn btn-sm"
                     onClick={sendTestWhatsApp}
-                    disabled={testingWa || cfg.waha_chat_ids.length === 0}
+                    disabled={testingWa || (cfg.waha_chat_ids.length === 0 && !newWaPhone.trim())}
                   >
                     {testingWa ? "Sending..." : "Test WhatsApp"}
                   </button>
