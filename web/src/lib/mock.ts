@@ -13,6 +13,7 @@ import type {
   RuntimeConfig,
   SensorRow,
   Status,
+  WahaStatus,
   WorkOrder,
 } from "./types";
 
@@ -328,6 +329,8 @@ export const mock = {
       ...patch,
       baselines: { ...mockCfg.baselines, ...(patch.baselines ?? {}) },
       roster: patch.roster ? [...patch.roster] : [...mockCfg.roster],
+      telegram_chat_ids: patch.telegram_chat_ids ? [...patch.telegram_chat_ids] : [...mockCfg.telegram_chat_ids],
+      waha_chat_ids: patch.waha_chat_ids ? [...patch.waha_chat_ids] : [...mockCfg.waha_chat_ids],
     };
     return { ...this.config(), machines };
   },
@@ -340,6 +343,10 @@ export const mock = {
   testAlert(): { ok: boolean; detail: string } {
     return { ok: false, detail: "Backend offline (demo mode)." };
   },
+
+  wahaStatus(): WahaStatus {
+    return { configured: false, enabled: false, status: "unconfigured", qr: null, me: null };
+  },
 };
 
 function defaultMockCfg(): RuntimeConfig {
@@ -350,11 +357,12 @@ function defaultMockCfg(): RuntimeConfig {
     baselines: { volt: 170, rotate: 446, pressure: 100, vibration: 40 },
     roster: [...ROSTER],
     telegram_enabled: true,
-    telegram_chat_id: "",
+    telegram_bot_token: "",
+    telegram_chat_ids: [],
     waha_enabled: false,
     waha_url: "",
     waha_session: "default",
-    waha_chat_id: "",
+    waha_chat_ids: [],
     waha_api_key: "",
     default_voice_lang: "auto",
   };

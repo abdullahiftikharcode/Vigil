@@ -13,6 +13,7 @@ import type {
   Metrics,
   RuntimeConfig,
   SensorRow,
+  WahaStatus,
   WorkOrder,
 } from "./types";
 
@@ -321,7 +322,8 @@ export const api = {
 
   testAlert: (params?: {
     channel?: "telegram" | "waha";
-    chat_id?: string;
+    chat_ids?: string[];
+    telegram_bot_token?: string;
     waha_url?: string;
     waha_session?: string;
     waha_api_key?: string;
@@ -331,4 +333,18 @@ export const api = {
       json("POST", params ?? {}),
       () => mock.testAlert(),
     ),
+
+  wahaStatus: (wahaUrl?: string, wahaSession?: string) => {
+    const q = new URLSearchParams();
+    if (wahaUrl) q.set("waha_url", wahaUrl);
+    if (wahaSession) q.set("waha_session", wahaSession);
+    const qs = q.toString();
+    return call<WahaStatus>(`/api/waha/status${qs ? `?${qs}` : ""}`, undefined, () => mock.wahaStatus());
+  },
+
+  wahaConnect: (params?: { waha_url?: string; waha_session?: string; waha_api_key?: string }) =>
+    call<WahaStatus>("/api/waha/connect", json("POST", params ?? {}), () => mock.wahaStatus()),
+
+  wahaDisconnect: (params?: { waha_url?: string; waha_session?: string; waha_api_key?: string }) =>
+    call<WahaStatus>("/api/waha/disconnect", json("POST", params ?? {}), () => mock.wahaStatus()),
 };

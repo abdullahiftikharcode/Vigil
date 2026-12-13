@@ -35,8 +35,25 @@ def _default_roster() -> list[str]:
     return ["Technician A (Line 1)", "Technician B (Line 2)", "Technician C (Line 3)", "Technician D (Night shift)"]
 
 
+def _clean_list(items: Any) -> list[str]:
+    if isinstance(items, str):
+        items = [x.strip() for x in items.split(",")]
+    if not isinstance(items, list):
+        return []
+    seen, out = set(), []
+    for x in items:
+        s = str(x).strip()
+        if s and s not in seen:
+            seen.add(s)
+            out.append(s)
+    return out
+
+
 def defaults() -> dict[str, Any]:
     y, r = _default_thresholds()
+    env_tg = (os.getenv("TELEGRAM_CHAT_ID") or "").strip()
+    env_wa = (os.getenv("WAHA_CHAT_ID") or "").strip()
+    env_waha_url = (os.getenv("WAHA_URL") or "").strip().rstrip("/")
     return {
         "threshold_yellow": y,
         "threshold_red": r,
@@ -49,11 +66,12 @@ def defaults() -> dict[str, Any]:
         },
         "roster": _default_roster(),
         "telegram_enabled": True,
-        "telegram_chat_id": "",
-        "waha_enabled": bool(os.getenv("WAHA_URL")),
-        "waha_url": os.getenv("WAHA_URL", "").strip().rstrip("/"),
-        "waha_session": os.getenv("WAHA_SESSION", "default").strip() or "default",
-        "waha_chat_id": os.getenv("WAHA_CHAT_ID", "").strip(),
+        "telegram_bot_token": "",
+        "telegram_chat_ids": _clean_list(env_tg) if env_tg else [],
+        "waha_enabled": bool(env_waha_url),
+        "waha_url": env_waha_url,
+        "waha_session": (os.getenv("WAHA_SESSION") or "default").strip() or "default",
+        "waha_chat_ids": _clean_list(env_wa) if env_wa else [],
         "waha_api_key": "",
         "default_voice_lang": "auto",
     }
@@ -82,25 +100,38 @@ def _merge_into(target: dict[str, Any], patch: dict[str, Any]) -> None:
             if s in patch["baselines"] and patch["baselines"][s] is not None:
                 target["baselines"][s] = float(patch["baselines"][s])
     if isinstance(patch.get("roster"), list):
-        cleaned = [str(x).strip() for x in patch["roster"] if str(x).strip()]
+        cleaned = _clean_list(patch["roster"])
         if cleaned:
             target["roster"] = cleaned
+
     if "telegram_enabled" in patch and patch["telegram_enabled"] is not None:
         target["telegram_enabled"] = bool(patch["telegram_enabled"])
-    if "telegram_chat_id" in patch and patch["telegram_chat_id"] is not None:
-        target["telegram_chat_id"] = str(patch["telegram_chat_id"]).strip()
+    if "telegram_bot_token" in patch and patch["telegram_bot_token"] is not None:
+        tok = str(patch["telegram_bot_token"]).strip()
+        if tok != "__KEEP__":
+            target["telegram_bot_token"] = tok
+    if "telegram_chat_ids" in patch and patch["telegram_chat_ids"] is not None:
+        target["telegram_chat_ids"] = _clean_list(patch["telegram_chat_ids"])
+    elif "telegram_chat_id" in patch and patch["telegram_chat_id"] is not None:
+        single = str(patch["telegram_chat_id"]).strip()
+        target["telegram_chat_ids"] = _clean_list(single) if single else []
+
     if "waha_enabled" in patch and patch["waha_enabled"] is not None:
         target["waha_enabled"] = bool(patch["waha_enabled"])
     if "waha_url" in patch and patch["waha_url"] is not None:
         target["waha_url"] = str(patch["waha_url"]).strip().rstrip("/")
     if "waha_session" in patch and patch["waha_session"] is not None:
         target["waha_session"] = str(patch["waha_session"]).strip() or "default"
-    if "waha_chat_id" in patch and patch["waha_chat_id"] is not None:
-        target["waha_chat_id"] = str(patch["waha_chat_id"]).strip()
+    if "waha_chat_ids" in patch and patch["waha_chat_ids"] is not None:
+        target["waha_chat_ids"] = _clean_list(patch["waha_chat_ids"])
+    elif "waha_chat_id" in patch and patch["waha_chat_id"] is not None:
+        single = str(patch["waha_chat_id"]).strip()
+        target["waha_chat_ids"] = _clean_list(single) if single else []
     if "waha_api_key" in patch and patch["waha_api_key"] is not None:
         val = str(patch["waha_api_key"]).strip()
         if val != "__KEEP__":
             target["waha_api_key"] = val
+
     if patch.get("default_voice_lang") in ("auto", "en", "ur"):
         target["default_voice_lang"] = patch["default_voice_lang"]
 

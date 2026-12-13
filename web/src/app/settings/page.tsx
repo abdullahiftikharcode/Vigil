@@ -1,11 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   BellRing,
   CheckCircle2,
+  Link2,
+  LogOut,
   MessageSquare,
   Plus,
+  QrCode,
+  RefreshCw,
   RotateCcw,
   Save,
   SlidersHorizontal,
@@ -18,7 +22,7 @@ import { WakeStatus } from "@/components/WakeStatus";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/format";
 import { useVigil } from "@/lib/store";
-import type { RuntimeConfig } from "@/lib/types";
+import type { RuntimeConfig, WahaStatus } from "@/lib/types";
 
 const SENSORS: Array<{ key: keyof RuntimeConfig["baselines"]; label: string; unit: string }> = [
   { key: "volt", label: "Voltage", unit: "V" },
@@ -31,17 +35,22 @@ export default function SettingsPage() {
   const { applyScored, refresh } = useVigil();
   const [cfg, setCfg] = useState<RuntimeConfig | null>(null);
   const [tgConfigured, setTgConfigured] = useState(false);
-  const [defaultChatSet, setDefaultChatSet] = useState(false);
   const [wahaKeySet, setWahaKeySet] = useState(false);
-  const [wahaStatus, setWahaStatus] = useState<{ configured: boolean; enabled: boolean; status: string }>({
+  const [wahaStatus, setWahaStatus] = useState<WahaStatus>({
     configured: false,
     enabled: false,
     status: "unconfigured",
+    qr: null,
+    me: null,
   });
+
   const [newTech, setNewTech] = useState("");
+  const [newTgChat, setNewTgChat] = useState("");
+  const [newWaPhone, setNewWaPhone] = useState("");
   const [busy, setBusy] = useState(false);
   const [testingTg, setTestingTg] = useState(false);
   const [testingWa, setTestingWa] = useState(false);
+  const [wahaBusy, setWahaBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [tgNotice, setTgNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [waNotice, setWaNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
@@ -54,7 +63,6 @@ export default function SettingsPage() {
         if (!active) return;
         setCfg(res.config);
         setTgConfigured(res.telegram_configured);
-        setDefaultChatSet(res.default_chat_id_set);
         setWahaKeySet(res.waha_api_key_set);
         setWahaStatus(res.waha_status);
       })
@@ -67,6 +75,24 @@ export default function SettingsPage() {
     };
   }, []);
 
+  const refreshWaha = useCallback(async (url?: string, session?: string) => {
+    try {
+      const st = await api.wahaStatus(url, session);
+      setWahaStatus(st);
+    } catch {
+      /* ignore transient poll failures */
+    }
+  }, []);
+
+  // Poll WAHA status while pairing (STARTING / SCAN_QR_CODE) so QR refreshes & flips to WORKING automatically.
+  useEffect(() => {
+    if (!cfg || (wahaStatus.status !== "SCAN_QR_CODE" && wahaStatus.status !== "STARTING")) return;
+    const id = setInterval(() => {
+      void refreshWaha(cfg.waha_url.trim() || undefined, cfg.waha_session.trim() || undefined);
+    }, 3000);
+    return () => clearInterval(id);
+  }, [cfg, wahaStatus.status, refreshWaha]);
+
   async function save() {
     if (!cfg || busy) return;
     if (cfg.threshold_yellow >= cfg.threshold_red) {
@@ -78,6 +104,7 @@ export default function SettingsPage() {
     try {
       const res = await api.updateConfig(cfg);
       setCfg(res.config);
+      setTgConfigured(res.telegram_configured);
       setWahaKeySet(res.waha_api_key_set);
       setWahaStatus(res.waha_status);
       try {
@@ -108,6 +135,7 @@ export default function SettingsPage() {
     try {
       const res = await api.resetConfig();
       setCfg(res.config);
+      setTgConfigured(res.telegram_configured);
       setWahaKeySet(res.waha_api_key_set);
       setWahaStatus(res.waha_status);
       try {
@@ -132,7 +160,8 @@ export default function SettingsPage() {
     try {
       const res = await api.testAlert({
         channel: "telegram",
-        chat_id: cfg.telegram_chat_id.trim() || undefined,
+        chat_ids: cfg.telegram_chat_ids,
+        telegram_bot_token: cfg.telegram_bot_token.trim() || undefined,
       });
       setTgNotice({ kind: res.ok ? "ok" : "err", text: res.detail });
     } catch (e) {
@@ -149,7 +178,7 @@ export default function SettingsPage() {
     try {
       const res = await api.testAlert({
         channel: "waha",
-        chat_id: cfg.waha_chat_id.trim() || undefined,
+        chat_ids: cfg.waha_chat_ids,
         waha_url: cfg.waha_url.trim() || undefined,
         waha_session: cfg.waha_session.trim() || undefined,
         waha_api_key: cfg.waha_api_key.trim() || undefined,
@@ -162,17 +191,54 @@ export default function SettingsPage() {
     }
   }
 
-  function addTech() {
-    if (!cfg) return;
-    const name = newTech.trim();
-    if (!name || cfg.roster.includes(name)) return;
-    setCfg({ ...cfg, roster: [...cfg.roster, name] });
-    setNewTech("");
+  async function connectWhatsApp() {
+    if (!cfg || wahaBusy) return;
+    setWahaBusy(true);
+    setWaNotice(null);
+    try {
+      const st = await api.wahaConnect({
+        waha_url: cfg.waha_url.trim() || undefined,
+        waha_session: cfg.waha_session.trim() || undefined,
+        waha_api_key: cfg.waha_api_key.trim() || undefined,
+      });
+      setWahaStatus(st);
+      if (st.detail) setWaNotice({ kind: "err", text: st.detail });
+    } catch (e) {
+      setWaNotice({ kind: "err", text: e instanceof Error ? e.message : "Could not start WhatsApp session." });
+    } finally {
+      setWahaBusy(false);
+    }
   }
 
-  function removeTech(name: string) {
-    if (!cfg || cfg.roster.length <= 1) return;
-    setCfg({ ...cfg, roster: cfg.roster.filter((t) => t !== name) });
+  async function disconnectWhatsApp() {
+    if (!cfg || wahaBusy) return;
+    setWahaBusy(true);
+    setWaNotice(null);
+    try {
+      const st = await api.wahaDisconnect({
+        waha_url: cfg.waha_url.trim() || undefined,
+        waha_session: cfg.waha_session.trim() || undefined,
+        waha_api_key: cfg.waha_api_key.trim() || undefined,
+      });
+      setWahaStatus(st);
+    } catch (e) {
+      setWaNotice({ kind: "err", text: e instanceof Error ? e.message : "Could not disconnect WhatsApp session." });
+    } finally {
+      setWahaBusy(false);
+    }
+  }
+
+  function addItem(field: "roster" | "telegram_chat_ids" | "waha_chat_ids", value: string, clear: () => void) {
+    if (!cfg) return;
+    const item = value.trim();
+    if (!item || cfg[field].includes(item)) return;
+    setCfg({ ...cfg, [field]: [...cfg[field], item] });
+    clear();
+  }
+
+  function removeItem(field: "roster" | "telegram_chat_ids" | "waha_chat_ids", value: string, minLen = 0) {
+    if (!cfg || cfg[field].length <= minLen) return;
+    setCfg({ ...cfg, [field]: cfg[field].filter((x) => x !== value) });
   }
 
   const yellowPct = cfg ? Math.round(cfg.threshold_yellow * 100) : 30;
@@ -180,7 +246,7 @@ export default function SettingsPage() {
 
   return (
     <div className="pt-4">
-      <SectionTitle sub="Tune risk cut-offs, operating sensor baselines, technician assignments, and Telegram / WhatsApp (WAHA) alerts without touching code.">
+      <SectionTitle sub="Tune risk cut-offs, sensor baselines, technician assignments, and multi-recipient Telegram & WhatsApp alerts.">
         System settings
       </SectionTitle>
 
@@ -207,7 +273,7 @@ export default function SettingsPage() {
                 </p>
 
                 <div className="rounded-xl border border-line bg-surface p-3">
-                  <div className="mb-2 flex justify-between text-xs font-mono text-muted">
+                  <div className="mb-2 flex justify-between font-mono text-xs text-muted">
                     <span>0% OK</span>
                     <span>Watch ≥ {yellowPct}%</span>
                     <span>Risk ≥ {redPct}%</span>
@@ -367,7 +433,7 @@ export default function SettingsPage() {
                       <span>{tech}</span>
                       <button
                         type="button"
-                        onClick={() => removeTech(tech)}
+                        onClick={() => removeItem("roster", tech, 1)}
                         disabled={cfg.roster.length <= 1}
                         aria-label={`Remove ${tech}`}
                         className="rounded-full p-1 text-muted hover:text-risk-ink disabled:opacity-30"
@@ -387,11 +453,16 @@ export default function SettingsPage() {
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
                         e.preventDefault();
-                        addTech();
+                        addItem("roster", newTech, () => setNewTech(""));
                       }
                     }}
                   />
-                  <button type="button" className="btn btn-sm" onClick={addTech} disabled={!newTech.trim()}>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => addItem("roster", newTech, () => setNewTech(""))}
+                    disabled={!newTech.trim()}
+                  >
                     <Plus size={14} aria-hidden="true" />
                     Add
                   </button>
@@ -399,7 +470,7 @@ export default function SettingsPage() {
               </section>
             </Reveal>
 
-            {/* Supervisor Telegram Alerts */}
+            {/* Supervisor Telegram Alerts (multi-recipient + masked bot token) */}
             <Reveal delay={180}>
               <section className="card flex h-full flex-col gap-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -413,11 +484,11 @@ export default function SettingsPage() {
                       tgConfigured ? "border-emerald-200 bg-emerald-50 text-ok-ink" : "bg-surface text-muted",
                     )}
                   >
-                    {tgConfigured ? "Bot connected" : "Bot token not set"}
+                    {tgConfigured ? "Bot token saved" : "Bot token not set"}
                   </span>
                 </div>
                 <p className="text-sm text-muted">
-                  Send Telegram notifications whenever a machine newly enters Risk status.
+                  Send Telegram alerts to one or more supervisor chat IDs when a machine turns Risk.
                 </p>
                 <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm font-medium">
                   <input
@@ -426,27 +497,80 @@ export default function SettingsPage() {
                     onChange={(e) => setCfg({ ...cfg, telegram_enabled: e.target.checked })}
                     className="h-4 w-4 accent-[#1f201c]"
                   />
-                  Enable automatic Telegram alerts on red status
+                  Enable automatic Telegram alerts
                 </label>
 
-                <div className="mt-auto">
-                  <label htmlFor="tg-chat" className="mb-1 block text-xs text-muted">
-                    Supervisor Telegram Chat ID {defaultChatSet ? "(leave blank to use server default)" : ""}
+                <div>
+                  <label htmlFor="tg-token" className="mb-1 flex items-center justify-between text-xs text-muted">
+                    <span>Telegram Bot Token {tgConfigured ? "(hidden for security)" : ""}</span>
+                    {cfg.telegram_bot_token === "__KEEP__" && (
+                      <button
+                        type="button"
+                        onClick={() => setCfg({ ...cfg, telegram_bot_token: "" })}
+                        className="underline underline-offset-2 hover:text-ink"
+                      >
+                        Replace token
+                      </button>
+                    )}
                   </label>
-                  <div className="flex gap-2">
+                  <input
+                    id="tg-token"
+                    type="password"
+                    autoComplete="new-password"
+                    placeholder={tgConfigured ? "Saved on server (never revealed)" : "Paste @BotFather token to override"}
+                    className="field !h-10 font-mono text-sm"
+                    value={cfg.telegram_bot_token === "__KEEP__" ? "" : cfg.telegram_bot_token}
+                    onChange={(e) => setCfg({ ...cfg, telegram_bot_token: e.target.value })}
+                  />
+                </div>
+
+                <div>
+                  <div className="mb-1.5 text-xs text-muted">Recipient Chat IDs ({cfg.telegram_chat_ids.length})</div>
+                  {cfg.telegram_chat_ids.length > 0 && (
+                    <ul className="mb-2 flex flex-wrap gap-2">
+                      {cfg.telegram_chat_ids.map((cid) => (
+                        <li key={cid} className="chip bg-surface pr-1.5 font-mono text-xs">
+                          <span>{cid}</span>
+                          <button
+                            type="button"
+                            onClick={() => removeItem("telegram_chat_ids", cid)}
+                            aria-label={`Remove chat ID ${cid}`}
+                            className="rounded-full p-1 text-muted hover:text-risk-ink"
+                          >
+                            <Trash2 size={12} aria-hidden="true" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="flex flex-wrap gap-2">
                     <input
-                      id="tg-chat"
                       type="text"
-                      placeholder={defaultChatSet ? "Using server default chat ID" : "e.g. 8704014190"}
-                      className="field !h-10 min-w-0 flex-1 font-mono text-sm"
-                      value={cfg.telegram_chat_id}
-                      onChange={(e) => setCfg({ ...cfg, telegram_chat_id: e.target.value })}
+                      placeholder="Add chat ID (e.g. 8704014190)"
+                      className="field !h-10 min-w-[160px] flex-1 font-mono text-sm"
+                      value={newTgChat}
+                      onChange={(e) => setNewTgChat(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          addItem("telegram_chat_ids", newTgChat, () => setNewTgChat(""));
+                        }
+                      }}
                     />
                     <button
                       type="button"
                       className="btn btn-sm"
+                      onClick={() => addItem("telegram_chat_ids", newTgChat, () => setNewTgChat(""))}
+                      disabled={!newTgChat.trim()}
+                    >
+                      <Plus size={14} aria-hidden="true" />
+                      Add
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
                       onClick={sendTestTelegram}
-                      disabled={testingTg || !tgConfigured}
+                      disabled={testingTg || (!tgConfigured && !cfg.telegram_bot_token.trim())}
                     >
                       {testingTg ? "Sending..." : "Test Telegram"}
                     </button>
@@ -461,7 +585,7 @@ export default function SettingsPage() {
             </Reveal>
           </div>
 
-          {/* WhatsApp Alerts via WAHA */}
+          {/* WhatsApp Alerts via Backend WAHA Container (QR pairing + multi-recipient) */}
           <Reveal delay={220}>
             <section className="card flex flex-col gap-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -475,30 +599,76 @@ export default function SettingsPage() {
                       "chip font-mono",
                       wahaStatus.status === "WORKING"
                         ? "border-emerald-200 bg-emerald-50 text-ok-ink"
-                        : wahaStatus.configured
+                        : wahaStatus.status === "SCAN_QR_CODE" || wahaStatus.status === "STARTING"
                           ? "border-amber-200 bg-amber-50 text-watch-ink"
                           : "bg-surface text-muted",
                     )}
                   >
-                    {wahaStatus.configured ? `WAHA: ${wahaStatus.status}` : "WAHA not configured"}
+                    {wahaStatus.status === "WORKING"
+                      ? `Connected${wahaStatus.me?.pushName ? ` · ${wahaStatus.me.pushName}` : ""}`
+                      : wahaStatus.status === "SCAN_QR_CODE"
+                        ? "Scan QR code"
+                        : wahaStatus.configured
+                          ? `Status: ${wahaStatus.status}`
+                          : "Not connected"}
                   </span>
-                  <a
-                    href="https://waha.devlike.pro/"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="chip hover:border-[#c9cac4]"
+                  {wahaStatus.status === "WORKING" ? (
+                    <button type="button" className="btn btn-sm" onClick={disconnectWhatsApp} disabled={wahaBusy}>
+                      <LogOut size={14} aria-hidden="true" />
+                      Disconnect
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={connectWhatsApp}
+                      disabled={wahaBusy}
+                    >
+                      <Link2 size={14} aria-hidden="true" />
+                      {wahaBusy ? "Starting..." : wahaStatus.status === "SCAN_QR_CODE" ? "Refresh QR" : "Connect WhatsApp"}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    aria-label="Refresh WhatsApp status"
+                    onClick={() => void refreshWaha(cfg.waha_url.trim() || undefined, cfg.waha_session.trim() || undefined)}
                   >
-                    WAHA docs
-                  </a>
+                    <RefreshCw size={14} aria-hidden="true" />
+                  </button>
                 </div>
               </div>
+
               <p className="text-sm text-muted">
-                Connect your self-hosted{" "}
-                <a href="https://waha.devlike.pro/" target="_blank" rel="noreferrer" className="underline underline-offset-4">
-                  WAHA (WhatsApp HTTP API)
-                </a>{" "}
-                instance to dispatch work-order alerts straight to a supervisor&apos;s WhatsApp or factory group.
+                Pair a WhatsApp account directly via QR code, then add one or more phone numbers or group IDs to receive
+                automatic alerts.
               </p>
+
+              {/* Live QR Code pairing card when WAHA is waiting for scan */}
+              {wahaStatus.status === "SCAN_QR_CODE" && (
+                <div className="flex flex-wrap items-center gap-5 rounded-2xl border border-dashed border-[#c9cac4] bg-surface p-4">
+                  {wahaStatus.qr ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={wahaStatus.qr}
+                      alt="WhatsApp Link QR Code"
+                      className="h-44 w-44 rounded-xl border border-line bg-white p-2"
+                    />
+                  ) : (
+                    <div className="flex h-44 w-44 items-center justify-center rounded-xl border border-line bg-white text-muted">
+                      <QrCode size={36} aria-hidden="true" />
+                    </div>
+                  )}
+                  <div className="flex max-w-md flex-col gap-1.5 text-sm">
+                    <p className="font-semibold text-ink">Scan with WhatsApp to link your account</p>
+                    <ol className="list-decimal pl-5 text-muted">
+                      <li>Open WhatsApp on your phone.</li>
+                      <li>Go to Settings → Linked Devices → Link a Device.</li>
+                      <li>Point your camera at this QR code (auto-updates every 3s).</li>
+                    </ol>
+                  </div>
+                </div>
+              )}
 
               <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm font-medium">
                 <input
@@ -507,73 +677,63 @@ export default function SettingsPage() {
                   onChange={(e) => setCfg({ ...cfg, waha_enabled: e.target.checked })}
                   className="h-4 w-4 accent-[#1f201c]"
                 />
-                Enable automatic WhatsApp alerts via WAHA on red status
+                Enable automatic WhatsApp alerts on red status
               </label>
 
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="sm:col-span-2">
-                  <label htmlFor="waha-url" className="mb-1 block text-xs text-muted">
-                    WAHA Server URL
-                  </label>
-                  <input
-                    id="waha-url"
-                    type="url"
-                    placeholder="https://your-waha-host.example.com"
-                    className="field !h-10 font-mono text-sm"
-                    value={cfg.waha_url}
-                    onChange={(e) => setCfg({ ...cfg, waha_url: e.target.value })}
-                  />
+              <div>
+                <div className="mb-1.5 text-xs text-muted">
+                  Recipient WhatsApp numbers / Chat IDs ({cfg.waha_chat_ids.length})
                 </div>
-                <div>
-                  <label htmlFor="waha-session" className="mb-1 block text-xs text-muted">
-                    Session name
-                  </label>
-                  <input
-                    id="waha-session"
-                    type="text"
-                    placeholder="default"
-                    className="field !h-10 font-mono text-sm"
-                    value={cfg.waha_session}
-                    onChange={(e) => setCfg({ ...cfg, waha_session: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label htmlFor="waha-key" className="mb-1 block text-xs text-muted">
-                    X-Api-Key {wahaKeySet ? "(saved)" : "(optional)"}
-                  </label>
-                  <input
-                    id="waha-key"
-                    type="password"
-                    placeholder={wahaKeySet ? "Saved on server" : "WAHA_API_KEY"}
-                    className="field !h-10 font-mono text-sm"
-                    value={cfg.waha_api_key === "__KEEP__" ? "" : cfg.waha_api_key}
-                    onChange={(e) => setCfg({ ...cfg, waha_api_key: e.target.value })}
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-end gap-3">
-                <div className="min-w-[240px] flex-1">
-                  <label htmlFor="waha-chat" className="mb-1 block text-xs text-muted">
-                    Recipient phone or WhatsApp Chat ID (e.g. 923001234567 or 923001234567@c.us)
-                  </label>
+                {cfg.waha_chat_ids.length > 0 && (
+                  <ul className="mb-2 flex flex-wrap gap-2">
+                    {cfg.waha_chat_ids.map((num) => (
+                      <li key={num} className="chip bg-surface pr-1.5 font-mono text-xs">
+                        <span>{num}</span>
+                        <button
+                          type="button"
+                          onClick={() => removeItem("waha_chat_ids", num)}
+                          aria-label={`Remove WhatsApp recipient ${num}`}
+                          className="rounded-full p-1 text-muted hover:text-risk-ink"
+                        >
+                          <Trash2 size={12} aria-hidden="true" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="flex flex-wrap gap-2">
                   <input
                     id="waha-chat"
                     type="text"
-                    placeholder="923001234567"
-                    className="field !h-10 font-mono text-sm"
-                    value={cfg.waha_chat_id}
-                    onChange={(e) => setCfg({ ...cfg, waha_chat_id: e.target.value })}
+                    placeholder="e.g. 923001234567 or group@g.us"
+                    className="field !h-10 min-w-[210px] flex-1 font-mono text-sm"
+                    value={newWaPhone}
+                    onChange={(e) => setNewWaPhone(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addItem("waha_chat_ids", newWaPhone, () => setNewWaPhone(""));
+                      }
+                    }}
                   />
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => addItem("waha_chat_ids", newWaPhone, () => setNewWaPhone(""))}
+                    disabled={!newWaPhone.trim()}
+                  >
+                    <Plus size={14} aria-hidden="true" />
+                    Add
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={sendTestWhatsApp}
+                    disabled={testingWa || cfg.waha_chat_ids.length === 0}
+                  >
+                    {testingWa ? "Sending..." : "Test WhatsApp"}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={sendTestWhatsApp}
-                  disabled={testingWa || !cfg.waha_url.trim() || !cfg.waha_chat_id.trim()}
-                >
-                  {testingWa ? "Sending..." : "Test WhatsApp"}
-                </button>
               </div>
 
               {waNotice && (
@@ -583,15 +743,49 @@ export default function SettingsPage() {
               )}
 
               <details className="rounded-xl border border-dashed border-[#c9cac4] bg-surface px-3.5 py-2.5 text-xs text-muted">
-                <summary className="cursor-pointer font-medium text-ink">Quick WAHA setup (Docker)</summary>
-                <pre className="mt-2 overflow-x-auto font-mono text-[12px] text-ink">
-                  docker run -it --rm -p 3001:3000 -e WAHA_API_KEY=mysecret devlikeapro/waha
-                </pre>
-                <p className="mt-1.5">
-                  Open <span className="font-mono">http://localhost:3001/dashboard</span>, start the{" "}
-                  <span className="font-mono">default</span> session, scan the WhatsApp QR code, and paste your public WAHA
-                  URL (e.g. via ngrok/Cloudflare Tunnel/VPS) above.
-                </p>
+                <summary className="cursor-pointer font-medium text-ink">Advanced WAHA server settings</summary>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="sm:col-span-2">
+                    <label htmlFor="waha-url" className="mb-1 block text-xs text-muted">
+                      WAHA Server URL
+                    </label>
+                    <input
+                      id="waha-url"
+                      type="url"
+                      placeholder="https://abdullahiftikharcode--vigil-waha-waha.us-east.modal.run"
+                      className="field !h-10 font-mono text-sm"
+                      value={cfg.waha_url}
+                      onChange={(e) => setCfg({ ...cfg, waha_url: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="waha-session" className="mb-1 block text-xs text-muted">
+                      Session name
+                    </label>
+                    <input
+                      id="waha-session"
+                      type="text"
+                      placeholder="default"
+                      className="field !h-10 font-mono text-sm"
+                      value={cfg.waha_session}
+                      onChange={(e) => setCfg({ ...cfg, waha_session: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="waha-key" className="mb-1 block text-xs text-muted">
+                      X-Api-Key {wahaKeySet ? "(hidden)" : "(optional)"}
+                    </label>
+                    <input
+                      id="waha-key"
+                      type="password"
+                      autoComplete="new-password"
+                      placeholder={wahaKeySet ? "Saved on server" : "WAHA_API_KEY"}
+                      className="field !h-10 font-mono text-sm"
+                      value={cfg.waha_api_key === "__KEEP__" ? "" : cfg.waha_api_key}
+                      onChange={(e) => setCfg({ ...cfg, waha_api_key: e.target.value })}
+                    />
+                  </div>
+                </div>
               </details>
             </section>
           </Reveal>

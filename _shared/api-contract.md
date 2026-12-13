@@ -21,7 +21,10 @@ Base URL: `NEXT_PUBLIC_API_URL` in the frontend (local default `http://localhost
 | `GET /api/config` | | `{"config": RuntimeConfig, "telegram_configured": bool, "default_chat_id_set": bool, "waha_api_key_set": bool, "waha_status": {...}}` |
 | `PUT /api/config` | partial `RuntimeConfig` | updated config + re-scored `"machines"` |
 | `POST /api/config/reset` | | reset `RuntimeConfig` + re-scored `"machines"` |
-| `POST /api/config/test-alert` | `{"channel": "telegram"\|"waha", "chat_id": str?, ...}` | `{"ok": bool, "detail": str}` |
+| `POST /api/config/test-alert` | `{"channel": "telegram"\|"waha", "chat_ids": [str]?, ...}` | `{"ok": bool, "detail": str}` |
+| `GET /api/waha/status` | `?waha_url=&waha_session=` | `{"configured": bool, "status": str, "qr": str?, "me": object?}` |
+| `POST /api/waha/connect` | `{"waha_url": str?, "waha_session": str?, "waha_api_key": str?}` | starts WAHA session & returns status/QR |
+| `POST /api/waha/disconnect` | `{"waha_url": str?, "waha_session": str?, "waha_api_key": str?}` | logs out WAHA session |
 
 ## Shapes
 

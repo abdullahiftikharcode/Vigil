@@ -70,10 +70,13 @@ class ConfigPatchBody(BaseModel):
     baselines: Optional[dict[str, float]] = None
     roster: Optional[list[str]] = None
     telegram_enabled: Optional[bool] = None
+    telegram_bot_token: Optional[str] = None
+    telegram_chat_ids: Optional[list[str]] = None
     telegram_chat_id: Optional[str] = None
     waha_enabled: Optional[bool] = None
     waha_url: Optional[str] = None
     waha_session: Optional[str] = None
+    waha_chat_ids: Optional[list[str]] = None
     waha_chat_id: Optional[str] = None
     waha_api_key: Optional[str] = None
     default_voice_lang: Optional[str] = None
@@ -81,7 +84,15 @@ class ConfigPatchBody(BaseModel):
 
 class TestAlertBody(BaseModel):
     channel: str = "telegram"
+    chat_ids: Optional[list[str]] = None
     chat_id: Optional[str] = None
+    telegram_bot_token: Optional[str] = None
+    waha_url: Optional[str] = None
+    waha_session: Optional[str] = None
+    waha_api_key: Optional[str] = None
+
+
+class WahaActionBody(BaseModel):
     waha_url: Optional[str] = None
     waha_session: Optional[str] = None
     waha_api_key: Optional[str] = None
@@ -223,14 +234,19 @@ def update_work_order(wo_id: str, body: WOStatusBody):
 
 def _config_payload() -> dict:
     raw = runtime_config.get()
-    has_key = bool(raw.get("waha_api_key") or os.getenv("WAHA_API_KEY"))
-    # Never echo stored WAHA API key back to the browser
-    safe = {**raw, "waha_api_key": "__KEEP__" if raw.get("waha_api_key") else ""}
+    has_tg_token = bool(raw.get("telegram_bot_token") or os.getenv("TELEGRAM_BOT_TOKEN"))
+    has_waha_key = bool(raw.get("waha_api_key") or os.getenv("WAHA_API_KEY"))
+    # Never echo stored secrets back to the browser
+    safe = {
+        **raw,
+        "telegram_bot_token": "__KEEP__" if raw.get("telegram_bot_token") else "",
+        "waha_api_key": "__KEEP__" if raw.get("waha_api_key") else "",
+    }
     return {
         "config": safe,
-        "telegram_configured": bool(os.getenv("TELEGRAM_BOT_TOKEN")),
+        "telegram_configured": has_tg_token,
         "default_chat_id_set": bool(os.getenv("TELEGRAM_CHAT_ID")),
-        "waha_api_key_set": has_key,
+        "waha_api_key_set": has_waha_key,
         "waha_status": alerts.waha_status(),
     }
 
@@ -260,11 +276,28 @@ def reset_config():
 
 @app.post("/api/config/test-alert")
 def test_alert(body: TestAlertBody):
+    chats = body.chat_ids if body.chat_ids is not None else ([body.chat_id] if body.chat_id else None)
     ok, detail = alerts.send_test_alert(
         channel=body.channel,
-        chat_id_override=body.chat_id,
+        chat_ids_override=chats,
+        telegram_bot_token=body.telegram_bot_token,
         waha_url=body.waha_url,
         waha_session=body.waha_session,
         waha_api_key=body.waha_api_key,
     )
     return {"ok": ok, "detail": detail}
+
+
+@app.get("/api/waha/status")
+def waha_status_route(waha_url: Optional[str] = None, waha_session: Optional[str] = None):
+    return alerts.waha_status(waha_url, waha_session)
+
+
+@app.post("/api/waha/connect")
+def waha_connect_route(body: WahaActionBody):
+    return alerts.waha_connect(body.waha_url, body.waha_session, body.waha_api_key)
+
+
+@app.post("/api/waha/disconnect")
+def waha_disconnect_route(body: WahaActionBody):
+    return alerts.waha_disconnect(body.waha_url, body.waha_session, body.waha_api_key)

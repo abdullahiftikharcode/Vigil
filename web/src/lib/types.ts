@@ -87,6 +87,16 @@ export type Metrics =
 
 export type MetricsReady = Exclude<Metrics, { available: false }>;
 
+export type WahaStatus = {
+  configured: boolean;
+  enabled: boolean;
+  status: string;
+  session?: string;
+  qr?: string | null;
+  me?: { id?: string; pushName?: string } | null;
+  detail?: string | null;
+};
+
 export type RuntimeConfig = {
   threshold_yellow: number;
   threshold_red: number;
@@ -99,11 +109,12 @@ export type RuntimeConfig = {
   };
   roster: string[];
   telegram_enabled: boolean;
-  telegram_chat_id: string;
+  telegram_bot_token: string;
+  telegram_chat_ids: string[];
   waha_enabled: boolean;
   waha_url: string;
   waha_session: string;
-  waha_chat_id: string;
+  waha_chat_ids: string[];
   waha_api_key: string;
   default_voice_lang: "auto" | "en" | "ur";
 };
@@ -113,6 +124,6 @@ export type ConfigResponse = {
   telegram_configured: boolean;
   default_chat_id_set: boolean;
   waha_api_key_set: boolean;
-  waha_status: { configured: boolean; enabled: boolean; status: string };
+  waha_status: WahaStatus;
   machines?: Machine[];
 };
