@@ -385,17 +385,21 @@ textarea.field {
 }
 .pilltile {
   position: relative;
-  display: grid;
-  place-items: center;
   flex: none;
-  height: 1.22em;
-  width: 1.22em;
-  border-radius: 0.28em;
-  background: var(--tile);
-  transition: background-color 400ms cubic-bezier(0.32, 0.72, 0, 1);
+  width: 1.62em;
+  height: 1.25em;
+}
+.pillshape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 .pilltile-icon {
   position: absolute;
+  left: 0.28em;
+  top: 0.28em;
   width: 0.69em;
   height: 0.69em;
   user-select: none;
@@ -411,15 +415,7 @@ textarea.field {
   transform: scale(1);
   opacity: 1;
 }
-.pillneck {
-  flex: none;
-  width: 0.266em;
-  height: 0.875em;
-  margin: 0 -1px;
-  position: relative;
-  z-index: 1;
-}
-.pillneck stop {
+.pillshape stop {
   transition: stop-color 400ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 .pillneck-a {
@@ -433,8 +429,9 @@ textarea.field {
   align-items: center;
   box-sizing: border-box;
   height: 1.25em;
-  padding: 0 0.1875em 0.06em 0.125em;
-  border-radius: 0.28em;
+  margin-left: -0.02em;
+  padding: 0 0.1875em 0.06em 0.02em;
+  border-radius: 0 0.28em 0.28em 0;
   background: var(--blk);
   transition: background-color 400ms cubic-bezier(0.32, 0.72, 0, 1);
 }

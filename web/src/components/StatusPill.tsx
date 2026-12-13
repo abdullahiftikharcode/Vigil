@@ -97,7 +97,20 @@ export function StatusPill({ counts, total }: { counts: Counts; total: number })
         <span className="inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
           <Slot items={list.map((s) => word(counts[s.key]))} active={shown} ready={ready} />
           <span className="pillwrap" style={{ "--tile": c.tile, "--blk": c.pill } as React.CSSProperties}>
+            {/* One drawn silhouette: icon tile, smooth dip, and the word block's left edge. */}
             <span className="pilltile">
+              <svg className="pillshape" viewBox="0 0 162 125" aria-hidden="true">
+                <defs>
+                  <linearGradient id={gid} gradientUnits="userSpaceOnUse" x1="120" x2="146" y1="0" y2="0">
+                    <stop offset="0" className="pillneck-a" />
+                    <stop offset="1" className="pillneck-b" />
+                  </linearGradient>
+                </defs>
+                <path
+                  fill={`url(#${gid})`}
+                  d="M28 0H104C118 0 122 19 132 19C142 19 146 0 160 0H162V125H160C146 125 142 106 132 106C122 106 118 125 104 125H28A28 28 0 0 1 0 97V28A28 28 0 0 1 28 0Z"
+                />
+              </svg>
               {list.map((s, i) => (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -110,18 +123,6 @@ export function StatusPill({ counts, total }: { counts: Counts; total: number })
                 />
               ))}
             </span>
-            <svg className="pillneck" viewBox="0 0 17 56" preserveAspectRatio="none" aria-hidden="true">
-              <defs>
-                <linearGradient id={gid} x1="0" x2="1" y1="0" y2="0">
-                  <stop offset="0" className="pillneck-a" />
-                  <stop offset="1" className="pillneck-b" />
-                </linearGradient>
-              </defs>
-              <path
-                fill={`url(#${gid})`}
-                d="M0 0 C5 0 5.5 7 8.5 7 C11.5 7 12 0 17 0 L17 56 C12 56 11.5 49 8.5 49 C5.5 49 5 56 0 56 Z"
-              />
-            </svg>
             <span className="pillblock">
               <Slot items={list.map((s) => s.label)} active={shown} ready={ready} />
             </span>
