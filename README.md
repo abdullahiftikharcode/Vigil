@@ -27,19 +27,19 @@ Built for [The Infinity Hack '26 (AI Track)](Infinity_Hack_26_AI_Track_Problem_S
 Sensor telemetry (48h / live CSV) ──► ml/predict() ──► Risk / Watch / OK + Plain-English Reasons
                                            │
                                            ▼
-Floor technician (Urdu / English mic) ─► agent/ ──┬─ Wilo Manual RAG (216 chunks, page citations)
+Floor technician (Urdu / English mic) ─► agent/ ──┬─ Manual RAG (Wilo + uploaded PDFs, page citations)
                                                   ├─ 90-day Repair & Error History Search
                                                   └─ Auto Work Order + Telegram / WhatsApp (WAHA)
 ```
 
 | Capability | What Vigil Ships |
 |---|---|
-| **24h Failure & Component Prediction** | Dual `HistGradientBoostingClassifier` trained on Azure Predictive Maintenance (`876,100` hourly rows, `100` machines) with time-based split (`F1: 0.974`, `ROC-AUC: 0.9998`) and live single-row anomaly guard ([`ml/predict.py`](ml/predict.py)). |
-| **Page-Cited Manual Q&A (RAG)** | Indexes the 55-page Wilo pump IOM manual (`216` chunks) using `PyMuPDF` and `all-MiniLM-L6-v2`, always placing lockout/tagout safety first with verifiable page citations ([`agent/ingest.py`](agent/ingest.py)). |
-| **Urdu, Roman Urdu & English Voice** | Live streaming browser preview paired with Groq Whisper (`whisper-large-v3-turbo` + `whisper-large-v3` Urdu pass), strictly locked to English and Urdu script with automatic Devanagari-to-Urdu conversion ([`agent/core.py`](agent/core.py)). |
+| **24h Failure & Component Prediction** | Dual `HistGradientBoostingClassifier` trained on Azure Predictive Maintenance (`876,100` hourly rows, `100` machines) with time-based split (`F1: 0.974`, `ROC-AUC: 0.9998`), live CSV upload/paste, and single-row anomaly guard ([`ml/predict.py`](ml/predict.py)). |
+| **Page-Cited Manual Q&A (RAG) + PDF Upload** | Pre-indexes the 55-page Wilo pump manual (`216` chunks) using `PyMuPDF` and `paraphrase-multilingual-MiniLM-L12-v2`, and lets users upload custom machine PDFs (up to 20 MB) in `/settings` persisted across wakes ([`agent/ingest.py`](agent/ingest.py)). |
+| **Urdu, Roman Urdu & English Voice + History** | Live streaming browser transcription + Groq Whisper (`whisper-large-v3-turbo` + `whisper-large-v3` Urdu pass) locked to English and Urdu script, plus a searchable chat history modal in `/ask` ([`agent/core.py`](agent/core.py), [`Chat.tsx`](web/src/components/Chat.tsx)). |
 | **Dual LLM Resilience** | Automatic fallback between Google Gemini and Groq so rate limits never stall a floor technician ([`agent/llm.py`](agent/llm.py)). |
-| **Auto Work Orders & Dual Alerts** | Automatically opens prioritized work orders on newly-red machines, rotates assignments across the roster, and notifies supervisors via **Telegram Bot API** and **WhatsApp ([WAHA](https://waha.devlike.pro/))** ([`api/alerts.py`](api/alerts.py)). |
-| **Live Runtime Settings (`/settings`)** | Tune Watch/Risk probability cut-offs, sudden-spike sensitivity, sensor baselines, technician roster, and alert channels in the UI with instant fleet re-scoring ([`api/config.py`](api/config.py)). |
+| **Auto Work Orders & Multi-Recipient Alerts** | Opens prioritized work orders on newly-red machines (with `Mark done` / `Reopen` tracking), rotates technician assignments, and alerts multiple recipients via **Telegram Bot API** and Modal-hosted **WhatsApp ([WAHA](https://waha.devlike.pro/))** with in-app QR pairing ([`api/alerts.py`](api/alerts.py), [`api/waha_modal.py`](api/waha_modal.py)). |
+| **Live Runtime Settings (`/settings`)** | Tune Watch/Risk probability cut-offs, sudden-spike sensitivity, sensor baselines, technician roster, masked Telegram/WAHA tokens, WhatsApp QR linking, and PDF manuals with instant fleet re-scoring ([`api/config.py`](api/config.py)). |
 
 ---
 
@@ -150,7 +150,7 @@ Vigil follows **ICM (Interpretable Context Methodology)**: every module owns one
 | [`_shared/`](_shared/) | Cross-module contracts & design tokens | [`prediction-contract.md`](_shared/prediction-contract.md), [`api-contract.md`](_shared/api-contract.md), [`design.md`](_shared/design.md), [`dataset.md`](_shared/dataset.md) |
 | [`ml/`](ml/) | Feature engineering, training, `predict()` | [`features.py`](ml/features.py), [`train.py`](ml/train.py), [`predict.py`](ml/predict.py), [`check.py`](ml/check.py) |
 | [`agent/`](agent/) | PDF RAG, repair history, Urdu/EN voice | [`ingest.py`](agent/ingest.py), [`core.py`](agent/core.py), [`lang.py`](agent/lang.py), [`llm.py`](agent/llm.py) |
-| [`api/`](api/) | FastAPI server, work orders, alerts, Modal | [`main.py`](api/main.py), [`state.py`](api/state.py), [`config.py`](api/config.py), [`alerts.py`](api/alerts.py), [`modal_app.py`](api/modal_app.py) |
+| [`api/`](api/) | FastAPI server, work orders, alerts, Modal & WAHA | [`main.py`](api/main.py), [`state.py`](api/state.py), [`config.py`](api/config.py), [`alerts.py`](api/alerts.py), [`modal_app.py`](api/modal_app.py), [`waha_modal.py`](api/waha_modal.py) |
 | [`web/`](web/) | Next.js dashboard, chat, work orders, settings | [`Dashboard.tsx`](web/src/components/Dashboard.tsx), [`Chat.tsx`](web/src/components/Chat.tsx), [`settings/page.tsx`](web/src/app/settings/page.tsx) |
 | [`data/`](data/) | Committed 7-day sample (`raw/` gitignored) | [`sample/`](data/sample/), [`CONTEXT.md`](data/CONTEXT.md) |
 | [`docs/`](docs/) | Phased plan & handoff notes | [`PLAN.md`](docs/PLAN.md), [`handoff-ml.md`](docs/handoff-ml.md), [`handoff-next.md`](docs/handoff-next.md) |
@@ -160,7 +160,7 @@ Vigil follows **ICM (Interpretable Context Methodology)**: every module owns one
 ## Team
 
 - **Ahmad** (`ahmad1036`) — RAG & Urdu/English voice agent, FastAPI & Modal architecture, Next.js UI & design system
-- **Muhammad Abdullah** ([@abdullahiftikharcode](https://github.com/abdullahiftikharcode)) — Failure-prediction ML pipeline & evaluation, Modal/Vercel deployment cutover, Telegram & WAHA WhatsApp alerts, live Settings panel
+- **Muhammad Abdullah** ([@abdullahiftikharcode](https://github.com/abdullahiftikharcode)) — Failure-prediction ML pipeline & evaluation, Modal/Vercel deployment, Modal-hosted WAHA WhatsApp QR pairing, multi-recipient alerts, live Settings & custom PDF RAG upload
 
 ## License
 
