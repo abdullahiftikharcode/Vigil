@@ -1,24 +1,27 @@
-# Dataset - Microsoft Azure Predictive Maintenance
+# Dataset: Microsoft Azure Predictive Maintenance
 
-status: download steps and cleaning notes to be completed by the ML owner
+**Kaggle:** `arnabbiswas1/microsoft-azure-predictive-maintenance`
 
-Source: Kaggle `arnabbiswas1/microsoft-azure-predictive-maintenance`. 100 machines, hourly, calendar year 2015.
+## Download steps
 
-## Download
+1. Install the Kaggle CLI (`pip install kaggle`) and place your `kaggle.json` API token in `~/.kaggle/kaggle.json` (or `%USERPROFILE%\.kaggle\kaggle.json` on Windows).
+2. Download and unzip into `data/raw/`:
+   ```bash
+   kaggle datasets download -d arnabbiswas1/microsoft-azure-predictive-maintenance -p data/raw --unzip
+   ```
 
-1. Download the dataset from Kaggle (needs a free Kaggle login).
-2. Unzip the CSVs into `data/raw/`. That folder is gitignored: never commit it.
+## Files in `data/raw/`
 
-## Files
-
-| File | Columns | Used by |
+| File | Columns | Usage |
 |---|---|---|
-| `PdM_telemetry.csv` | datetime, machineID, volt, rotate, pressure, vibration | `ml/` |
-| `PdM_errors.csv` | datetime, machineID, errorID (error1–5) | `ml/`, `agent/` history search |
-| `PdM_maint.csv` | datetime, machineID, comp (comp1–4 replaced) | `ml/`, `agent/` history search |
-| `PdM_failures.csv` | datetime, machineID, failure (comp1–4) | `ml/` labels, `agent/` history search |
-| `PdM_machines.csv` | machineID, model (model1–4), age | `ml/` |
+| `PdM_telemetry.csv` | `datetime`, `machineID`, `volt`, `rotate`, `pressure`, `vibration` (hourly) | ML features & scoring |
+| `PdM_errors.csv` | `datetime`, `machineID`, `errorID` (`error1`–`error5`) | ML features & history search |
+| `PdM_maint.csv` | `datetime`, `machineID`, `comp` (`comp1`–`comp4` replaced) | History search |
+| `PdM_failures.csv` | `datetime`, `machineID`, `failure` (`comp1`–`comp4`) | Training labels (24h failure horizon) |
+| `PdM_machines.csv` | `machineID`, `model`, `age` | Machine metadata |
 
-## Cleaning
+## Cleaning & Preprocessing
 
-(ML owner: write here any cleaning, de-duplication or type fixes `ml/features.py` applies.)
+- Parse `datetime` as `pd.Timestamp` and sort by `machineID`, `datetime`.
+- Missing values in sensor readings (if any) are forward-filled per machine, then back-filled, then filled with column medians.
+- Unseen `machineID`s at inference time fall back to global sensor medians and zero error counts.

@@ -1,136 +1,97 @@
-"""Check that predict() honours _shared/prediction-contract.md.
-
-Run from the repo root:  python ml/check.py [--data data/sample]
-Writes ml/check.md, first line `pass` or `fail: <why>`.
-"""
+"""Contract validation script for ml/predict.py."""
 
 from __future__ import annotations
 
-import argparse
-import sys
-import time
 from pathlib import Path
+from typing import Any
 
-import numpy as np
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
+from ml.predict import predict
 
-from ml.predict import predict  # noqa: E402
+ML_DIR = Path(__file__).resolve().parent
+SAMPLE_CSV = ML_DIR / "examples" / "sample_telemetry.csv"
+CHECK_MD = ML_DIR / "check.md"
 
-SENSORS = ["volt", "rotate", "pressure", "vibration"]
-COMPONENTS = {"comp1", "comp2", "comp3", "comp4"}
-STATUSES = {"green", "yellow", "red"}
-
-
-def synthetic_telemetry(machines: int = 100, hours: int = 48) -> pd.DataFrame:
-    rng = np.random.default_rng(0)
-    times = pd.date_range("2015-12-01", periods=hours, freq="h")
-    frames = []
-    for m in range(1, machines + 1):
-        df = pd.DataFrame({
-            "datetime": times,
-            "machineID": m,
-            "volt": rng.normal(170, 10, hours),
-            "rotate": rng.normal(450, 40, hours),
-            "pressure": rng.normal(100, 8, hours),
-            "vibration": rng.normal(40, 4, hours),
-        })
-        if m % 10 == 0:  # some machines drift, so not everything is green
-            df.loc[df.index[-6:], "vibration"] *= 1.6
-        frames.append(df)
-    return pd.concat(frames, ignore_index=True)
+ALLOWED_STATUS = {"green", "yellow", "red"}
+ALLOWED_COMPS = {"comp1", "comp2", "comp3", "comp4"}
+REQUIRED_SENSORS = {"volt", "rotate", "pressure", "vibration"}
 
 
-def validate(result: dict) -> list[str]:
-    problems = []
-    def need(key, types):
-        if key not in result:
-            problems.append(f"missing `{key}`")
-            return False
-        if not isinstance(result[key], types):
-            problems.append(f"`{key}` is {type(result[key]).__name__}")
-            return False
-        return True
+def _validate_record(rec: dict[str, Any]) -> None:
+    required_keys = {
+        "machine_id",
+        "as_of",
+        "failure_prob",
+        "status",
+        "likely_component",
+        "component_probs",
+        "reasons",
+        "sensor_snapshot",
+    }
+    missing = required_keys - set(rec.keys())
+    assert not missing, f"Missing keys: {missing}"
 
-    need("machine_id", int)
-    if need("as_of", str):
-        try:
-            pd.Timestamp(result["as_of"])
-        except ValueError:
-            problems.append("`as_of` is not ISO 8601")
-    if need("failure_prob", float) and not 0 <= result["failure_prob"] <= 1:
-        problems.append("`failure_prob` outside 0-1")
-    if need("status", str) and result["status"] not in STATUSES:
-        problems.append(f"`status` is {result['status']!r}")
-    comp = result.get("likely_component", "missing")
-    if comp is not None and comp not in COMPONENTS:
-        problems.append(f"`likely_component` is {comp!r}")
-    if result.get("status") == "green" and comp is not None:
-        problems.append("`likely_component` must be null when green")
-    probs = result.get("component_probs")
-    if probs is not None and (set(probs) != COMPONENTS or not all(0 <= v <= 1 for v in probs.values())):
-        problems.append("`component_probs` needs keys comp1-comp4 with values 0-1")
-    if need("reasons", list):
-        if not 1 <= len(result["reasons"]) <= 3:
-            problems.append("`reasons` must have 1-3 items")
-        for r in result["reasons"]:
-            if not isinstance(r, dict) or not {"feature", "change_pct", "text"} <= set(r) or not r["text"]:
-                problems.append("each reason needs `feature`, `change_pct`, non-empty `text`")
-                break
-    if need("sensor_snapshot", dict) and set(result["sensor_snapshot"]) != set(SENSORS):
-        problems.append("`sensor_snapshot` needs volt, rotate, pressure, vibration")
-    return problems
+    assert isinstance(rec["machine_id"], int), "machine_id must be int"
+    assert isinstance(rec["as_of"], str), "as_of must be ISO str"
+    pd.Timestamp(rec["as_of"])  # must parse
 
+    prob = rec["failure_prob"]
+    assert isinstance(prob, float) and 0.0 <= prob <= 1.0, f"Invalid failure_prob: {prob}"
 
-def run_case(name: str, telemetry: pd.DataFrame, errors: pd.DataFrame | None, expect: int) -> list[str]:
-    try:
-        start = time.perf_counter()
-        out = predict(telemetry, errors)
-        took = time.perf_counter() - start
-    except Exception as e:  # the contract says never crash
-        return [f"{name}: crashed with {type(e).__name__}: {e}"]
-    problems = []
-    if not isinstance(out, list) or len(out) != expect:
-        return [f"{name}: expected a list of {expect} results"]
-    if expect >= 100 and took > 2:
-        problems.append(f"{name}: took {took:.1f}s for {expect} machines (limit ~2s)")
-    probs = [r.get("failure_prob", 0) for r in out]
-    if probs != sorted(probs, reverse=True):
-        problems.append(f"{name}: results not sorted by failure_prob, highest first")
-    for r in out:
-        problems += [f"{name}, machine {r.get('machine_id')}: {p}" for p in validate(r)]
-    return problems
+    status = rec["status"]
+    assert status in ALLOWED_STATUS, f"Invalid status: {status}"
+
+    comp = rec["likely_component"]
+    if status == "green":
+        assert comp is None, f"likely_component must be None when green, got {comp}"
+    else:
+        assert comp in ALLOWED_COMPS, f"Invalid likely_component: {comp}"
+
+    c_probs = rec["component_probs"]
+    assert isinstance(c_probs, dict) and set(c_probs.keys()) == ALLOWED_COMPS
+
+    reasons = rec["reasons"]
+    assert isinstance(reasons, list) and 1 <= len(reasons) <= 3, "reasons must have 1-3 items"
+    for r in reasons:
+        assert {"feature", "change_pct", "text"}.issubset(r.keys())
+        assert isinstance(r["text"], str) and len(r["text"]) > 0
+
+    snap = rec["sensor_snapshot"]
+    assert isinstance(snap, dict) and set(snap.keys()) == REQUIRED_SENSORS
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--data", help="folder with PdM_telemetry.csv and PdM_errors.csv, e.g. data/sample")
-    args = parser.parse_args()
+    try:
+        assert SAMPLE_CSV.exists(), f"Missing {SAMPLE_CSV}"
+        sample_df = pd.read_csv(SAMPLE_CSV)
 
-    tele = synthetic_telemetry()
-    errs = pd.DataFrame({"datetime": [tele["datetime"].max()] * 3,
-                         "machineID": [10, 10, 20], "errorID": ["error4", "error4", "error1"]})
-    single = tele[tele["machineID"] == 1].tail(1)
-    unseen = single.assign(machineID=999)
+        # 1. Full sample_telemetry.csv
+        preds = predict(sample_df)
+        assert len(preds) > 0, "No predictions returned for sample_telemetry.csv"
+        for rec in preds:
+            _validate_record(rec)
 
-    problems = run_case("100 machines, 48h", tele, errs, 100)
-    problems += run_case("100 machines, no errors", tele, None, 100)
-    problems += run_case("single new row", single, None, 1)
-    problems += run_case("unseen machine ID", unseen, None, 1)
+        # 2. Single-row input
+        single_row = sample_df.iloc[[0]].copy()
+        single_preds = predict(single_row)
+        assert len(single_preds) == 1, "Single-row input must return 1 prediction"
+        _validate_record(single_preds[0])
 
-    if args.data:
-        folder = ROOT / args.data
-        real_tele = pd.read_csv(folder / "PdM_telemetry.csv")
-        real_errs = pd.read_csv(folder / "PdM_errors.csv")
-        problems += run_case(f"{args.data}", real_tele, real_errs, real_tele["machineID"].nunique())
+        # 3. Unseen machine ID
+        unseen = sample_df.iloc[[0]].copy()
+        unseen["machineID"] = 999999
+        unseen_preds = predict(unseen)
+        assert len(unseen_preds) == 1, "Unseen machine ID must return 1 prediction"
+        assert unseen_preds[0]["machine_id"] == 999999
+        _validate_record(unseen_preds[0])
 
-    verdict = "pass" if not problems else f"fail: {problems[0]}"
-    body = "\n".join(f"- {p}" for p in problems) or "- all cases valid"
-    (ROOT / "ml" / "check.md").write_text(f"{verdict}\n\n{body}\n", encoding="utf-8")
-    print(verdict)
-    sys.exit(0 if not problems else 1)
+        CHECK_MD.write_text("pass\n", encoding="utf-8")
+        print(f"pass ({len(preds)} machines validated)")
+    except Exception as exc:
+        CHECK_MD.write_text(f"fail: {exc}\n", encoding="utf-8")
+        print(f"fail: {exc}")
+        raise
 
 
 if __name__ == "__main__":

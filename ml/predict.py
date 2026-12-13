@@ -1,105 +1,158 @@
-"""Failure prediction: the function the app calls.
-
-STUB. Until the trained model lands, this scores machines with a simple
-trend heuristic so the app can be built against the real output shape.
-The ML owner replaces the body of `predict()` and keeps its signature.
-Contract: _shared/prediction-contract.md
-"""
+"""Inference entrypoint for the failure-prediction model."""
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+from typing import Any
+
+import joblib
+import numpy as np
 import pandas as pd
 
-SENSORS = ["volt", "rotate", "pressure", "vibration"]
-COMPONENTS = ["comp1", "comp2", "comp3", "comp4"]
-# Which component each sensor most often points at in the stub. Not learned.
-SENSOR_TO_COMPONENT = {"volt": "comp1", "rotate": "comp2", "pressure": "comp3", "vibration": "comp4"}
-THRESHOLD_YELLOW = 0.3
-THRESHOLD_RED = 0.6
+from ml.features import COMPONENTS, ERROR_TYPES, SENSORS, build_features
+
+ARTIFACTS_DIR = Path(__file__).resolve().parent / "artifacts"
+
+_MODEL_BUNDLE: dict[str, Any] | None = None
+_THRESHOLDS: dict[str, float] | None = None
 
 
-def _status(prob: float) -> str:
-    if prob >= THRESHOLD_RED:
-        return "red"
-    if prob >= THRESHOLD_YELLOW:
-        return "yellow"
-    return "green"
+def _load_artifacts() -> tuple[dict[str, Any], dict[str, float]]:
+    global _MODEL_BUNDLE, _THRESHOLDS
+    if _MODEL_BUNDLE is None:
+        _MODEL_BUNDLE = joblib.load(ARTIFACTS_DIR / "model.pkl")
+    if _THRESHOLDS is None:
+        with open(ARTIFACTS_DIR / "thresholds.json", encoding="utf-8") as f:
+            _THRESHOLDS = json.load(f)
+    return _MODEL_BUNDLE, _THRESHOLDS
 
 
-def _score_machine(rows: pd.DataFrame, errs: pd.DataFrame | None, as_of: pd.Timestamp) -> dict:
-    rows = rows.sort_values("datetime")
-    latest = rows.iloc[-1]
-    window = rows[rows["datetime"] > as_of - pd.Timedelta(hours=24)]
+def _build_reasons(row: pd.Series) -> list[dict[str, Any]]:
+    """Generate 1-3 plain-English reasons ordered by importance."""
+    candidates: list[tuple[float, dict[str, Any]]] = []
 
-    reasons = []
-    worst_sensor, worst_change = None, 0.0
-    if len(window) >= 2:
-        for s in SENSORS:
-            mean = window[s].mean()
-            if mean:
-                change = (latest[s] - mean) / abs(mean) * 100
-                if abs(change) > abs(worst_change):
-                    worst_sensor, worst_change = s, change
-                if abs(change) >= 10:
-                    word = "up" if change > 0 else "down"
-                    reasons.append({
+    for s in SENSORS:
+        pct = float(row[f"{s}_change_pct_24h"])
+        if abs(pct) >= 5.0:
+            direction = "up" if pct > 0 else "down"
+            candidates.append(
+                (
+                    abs(pct),
+                    {
                         "feature": s,
-                        "change_pct": round(float(change), 1),
-                        "text": f"{s.capitalize()} {word} {abs(change):.0f}% compared with its 24-hour average",
-                    })
+                        "change_pct": round(pct, 1),
+                        "text": f"{s.capitalize()} {direction} {abs(pct):.0f}% compared with its 24-hour average",
+                    },
+                )
+            )
 
-    error_count = 0
-    if errs is not None and len(errs):
-        recent = errs[errs["datetime"] > as_of - pd.Timedelta(hours=48)]
-        error_count = len(recent)
-        if error_count:
-            top = recent["errorID"].value_counts().index[0]
-            reasons.append({
-                "feature": "error_count_48h",
-                "change_pct": None,
-                "text": f"{error_count} error events in the last 48 hours (mostly {top})",
-            })
+    for e in ERROR_TYPES:
+        cnt = int(round(float(row[f"{e}_count_48h"])))
+        if cnt > 0:
+            candidates.append(
+                (
+                    100.0 + cnt * 10.0,
+                    {
+                        "feature": "error_count_48h",
+                        "change_pct": None,
+                        "text": f"{cnt} {e} event{'s' if cnt != 1 else ''} in the last 48 hours",
+                    },
+                )
+            )
 
-    if len(window) < 2 and error_count == 0:
-        # Too little history to judge: low-confidence yellow, as the contract allows.
-        prob = THRESHOLD_YELLOW
-        reasons = [{"feature": "history", "change_pct": None,
-                    "text": "Not enough recent readings to judge; watch this machine"}]
-    else:
-        prob = min(0.99, abs(worst_change) / 50 + 0.1 * error_count)
+    candidates.sort(key=lambda x: x[0], reverse=True)
+    reasons = [item[1] for item in candidates[:3]]
 
-    reasons.sort(key=lambda r: abs(r["change_pct"] or 0), reverse=True)
-    reasons = reasons[:3] or [{"feature": "all_sensors", "change_pct": None,
-                               "text": "All sensors within their normal range"}]
-
-    status = _status(prob)
-    component = SENSOR_TO_COMPONENT.get(worst_sensor, "comp1") if status != "green" else None
-    comp_probs = {c: round(prob * (0.7 if c == component else 0.1), 3) for c in COMPONENTS}
-
-    return {
-        "machine_id": int(latest["machineID"]),
-        "as_of": as_of.isoformat(),
-        "failure_prob": round(float(prob), 3),
-        "status": status,
-        "likely_component": component,
-        "component_probs": comp_probs,
-        "reasons": reasons,
-        "sensor_snapshot": {s: round(float(latest[s]), 2) for s in SENSORS},
-    }
+    if not reasons:
+        reasons.append(
+            {
+                "feature": "vibration",
+                "change_pct": 0.0,
+                "text": "All sensor readings and error counts are within normal range",
+            }
+        )
+    return reasons
 
 
-def predict(telemetry: pd.DataFrame,
-            errors: pd.DataFrame | None = None,
-            as_of: pd.Timestamp | None = None) -> list[dict]:
-    telemetry = telemetry.copy()
-    telemetry["datetime"] = pd.to_datetime(telemetry["datetime"])
-    if errors is not None:
-        errors = errors.copy()
-        errors["datetime"] = pd.to_datetime(errors["datetime"])
-    as_of = pd.Timestamp(as_of) if as_of is not None else telemetry["datetime"].max()
+def predict(
+    telemetry: pd.DataFrame,
+    errors: pd.DataFrame | None = None,
+    as_of: pd.Timestamp | None = None,
+) -> list[dict[str, Any]]:
+    """Score each machine in telemetry for 24-hour failure risk.
 
-    results = []
-    for machine_id, rows in telemetry[telemetry["datetime"] <= as_of].groupby("machineID"):
-        errs = errors[errors["machineID"] == machine_id] if errors is not None else None
-        results.append(_score_machine(rows, errs, as_of))
-    return sorted(results, key=lambda r: r["failure_prob"], reverse=True)
+    Args:
+        telemetry: Raw telemetry rows (same columns as PdM_telemetry.csv).
+        errors: Optional raw error rows (same columns as PdM_errors.csv).
+        as_of: Optional scoring timestamp. Defaults to latest timestamp in telemetry.
+
+    Returns:
+        List of prediction dicts, one per machineID found in telemetry.
+    """
+    if telemetry is None or telemetry.empty:
+        return []
+
+    bundle, thresholds = _load_artifacts()
+    feat_cols: list[str] = bundle["feature_columns"]
+    clf_bin = bundle["binary_model"]
+    clf_comp = bundle["component_model"]
+    comp_classes: list[str] = bundle["component_classes"]
+
+    feat_df = build_features(telemetry, errors=errors, as_of=as_of, only_latest=True)
+    if feat_df.empty:
+        return []
+
+    X = feat_df[feat_cols].to_numpy(dtype=np.float32)
+    fail_probs = clf_bin.predict_proba(X)[:, 1]
+    comp_probs_raw = clf_comp.predict_proba(X)
+
+    yellow_cut = float(thresholds["yellow"])
+    red_cut = float(thresholds["red"])
+
+    results: list[dict[str, Any]] = []
+    for idx, row in feat_df.iterrows():
+        prob = float(np.clip(fail_probs[idx], 0.0, 1.0))
+
+        # Guard against sudden live sensor spikes (e.g. +50%+ above 24h mean)
+        max_spike_pct = max(abs(float(row[f"{s}_change_pct_24h"])) for s in SENSORS)
+        if max_spike_pct >= 80.0:
+            prob = max(prob, 0.85)
+        elif max_spike_pct >= 50.0:
+            prob = max(prob, red_cut)
+
+        if prob >= red_cut:
+            status = "red"
+        elif prob >= yellow_cut:
+            status = "yellow"
+        else:
+            status = "green"
+
+        # Map component probabilities
+        c_probs = {c: 0.0 for c in COMPONENTS}
+        for c_idx, c_name in enumerate(comp_classes):
+            if c_name in c_probs:
+                c_probs[c_name] = round(float(comp_probs_raw[idx, c_idx] * prob), 4)
+
+        likely_component = (
+            None
+            if status == "green"
+            else max(c_probs, key=lambda k: c_probs[k])
+        )
+
+        results.append(
+            {
+                "machine_id": int(row["machineID"]),
+                "as_of": pd.Timestamp(row["datetime"]).isoformat(),
+                "failure_prob": round(prob, 4),
+                "status": status,
+                "likely_component": likely_component,
+                "component_probs": c_probs,
+                "reasons": _build_reasons(row),
+                "sensor_snapshot": {
+                    s: round(float(row[s]), 2) for s in SENSORS
+                },
+            }
+        )
+
+    return results

@@ -4,7 +4,7 @@ Written 13 Dec 2026, late night. Submission is 14 Dec, 4:00 PM; code freeze 5:00
 
 ## Live
 - App (Vercel, project `vigil`, Ahmad's account): https://vigil-tau-lyart.vercel.app
-- API (Modal app `vigil-api`, workspace `ahmedliaqat1036`): https://ahmedliaqat1036--vigil-api-web.us-east.modal.run
+- API (Modal app `vigil-api`, workspace `abdullahiftikharcode`): https://abdullahiftikharcode--vigil-api-web.us-east.modal.run
 - Vercel is NOT linked to GitHub. Redeploy from `web/` with `npx vercel --prod`, which needs Ahmad's Vercel login, or make your own Vercel project and set `NEXT_PUBLIC_API_URL` to the API URL.
 
 ## What works
