@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCircle2, ChevronDown, Mic, Send, Square, Wrench } from "lucide-react";
+import { CheckCircle2, ChevronDown, History, Mic, Plus, Send, Square, Trash2, Wrench } from "lucide-react";
 import { Collapse } from "./Motion";
 import { WakeStatus } from "./WakeStatus";
 import { api } from "@/lib/api";
@@ -14,6 +14,41 @@ type Msg =
   | { id: number; role: "user"; text: string }
   | { id: number; role: "assistant"; answer: ChatAnswer; machineId?: number; question: string }
   | { id: number; role: "error"; text: string };
+
+type ChatThread = {
+  id: string;
+  title: string;
+  machineId: number | "";
+  updatedAt: string;
+  msgs: Msg[];
+};
+
+const THREADS_KEY = "vigil_chat_threads";
+const MAX_THREADS = 25;
+
+function readThreads(): ChatThread[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(THREADS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeThreads(threads: ChatThread[]) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(THREADS_KEY, JSON.stringify(threads.slice(0, MAX_THREADS)));
+  } catch {
+    /* ignore storage quota errors */
+  }
+}
+
+function newThreadId(): string {
+  return `t-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
 
 const EXAMPLES = [
   "motor bohat garam ho rahi hai aur awaaz aa rahi hai",
@@ -172,6 +207,9 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
   });
   const [input, setInput] = useState("");
   const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [threadId, setThreadId] = useState<string>(() => newThreadId());
+  const [threads, setThreads] = useState<ChatThread[]>([]);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [rec, setRec] = useState<"idle" | "recording" | "transcribing">("idle");
   const [liveText, setLiveText] = useState("");
@@ -199,6 +237,76 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
   useEffect(() => {
     voiceLangRef.current = voiceLang;
   }, [voiceLang]);
+
+  // Load saved chat history on client mount (restore latest thread only when not opened for a specific ?machine=N).
+  useEffect(() => {
+    const saved = readThreads();
+    setThreads(saved);
+    if (!initialMachine && saved.length > 0 && saved[0].msgs.length > 0) {
+      const latest = saved[0];
+      setThreadId(latest.id);
+      setMsgs(latest.msgs);
+      if (latest.machineId !== "") setMachineId(latest.machineId);
+      const maxId = latest.msgs.reduce((acc, m) => Math.max(acc, m.id), 0);
+      nextId.current = maxId + 1;
+    }
+  }, [initialMachine]);
+
+  // Persist current thread whenever messages or machine change (when there is at least 1 message).
+  useEffect(() => {
+    if (msgs.length === 0) return;
+    const firstUser = msgs.find((m) => m.role === "user");
+    const title = (firstUser && firstUser.role === "user" ? firstUser.text : "Maintenance chat").slice(0, 72);
+    const updated: ChatThread = {
+      id: threadId,
+      title,
+      machineId,
+      updatedAt: new Date().toISOString(),
+      msgs,
+    };
+    setThreads((prev) => {
+      const next = [updated, ...prev.filter((t) => t.id !== threadId)].slice(0, MAX_THREADS);
+      writeThreads(next);
+      return next;
+    });
+  }, [msgs, machineId, threadId]);
+
+  function startNewChat() {
+    setThreadId(newThreadId());
+    setMsgs([]);
+    setHistoryOpen(false);
+    nextId.current = 1;
+  }
+
+  function loadThread(t: ChatThread) {
+    setThreadId(t.id);
+    setMsgs(t.msgs);
+    setMachineId(t.machineId);
+    nextId.current = t.msgs.reduce((acc, m) => Math.max(acc, m.id), 0) + 1;
+    setHistoryOpen(false);
+  }
+
+  function deleteThread(id: string) {
+    setThreads((prev) => {
+      const next = prev.filter((t) => t.id !== id);
+      writeThreads(next);
+      return next;
+    });
+    if (id === threadId) {
+      setThreadId(newThreadId());
+      setMsgs([]);
+      nextId.current = 1;
+    }
+  }
+
+  function clearHistory() {
+    setThreads([]);
+    writeThreads([]);
+    setThreadId(newThreadId());
+    setMsgs([]);
+    setHistoryOpen(false);
+    nextId.current = 1;
+  }
 
   useEffect(() => {
     if (msgs.length === 0) return; // don't scroll the page on first load
@@ -403,38 +511,109 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
             <option value={machineId}>{machineLabel(machineId)}</option>
           )}
         </select>
-        <div className="flex items-center gap-1.5 sm:ml-auto" role="group" aria-label="Voice language">
-          <span className="text-xs text-muted">Voice:</span>
-          {(
-            [
-              ["auto", "Auto (EN/UR)"],
-              ["en", "English"],
-              ["ur", "اردو"],
-            ] as const
-          ).map(([val, label]) => (
-            <button
-              key={val}
-              type="button"
-              onClick={() => {
-                setVoiceLang(val);
-                try {
-                  localStorage.setItem("vigil_voice_lang", val);
-                } catch {
-                  /* ignore */
-                }
-              }}
-              aria-pressed={voiceLang === val}
-              className={cn(
-                "chip cursor-pointer text-xs",
-                voiceLang === val ? "!border-ink !bg-ink text-white" : "text-muted hover:text-ink",
-                val === "ur" && "urdu !leading-none py-1",
-              )}
-            >
-              {label}
+        <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
+          <div className="flex items-center gap-1.5" role="group" aria-label="Voice language">
+            <span className="text-xs text-muted">Voice:</span>
+            {(
+              [
+                ["auto", "Auto (EN/UR)"],
+                ["en", "English"],
+                ["ur", "اردو"],
+              ] as const
+            ).map(([val, label]) => (
+              <button
+                key={val}
+                type="button"
+                onClick={() => {
+                  setVoiceLang(val);
+                  try {
+                    localStorage.setItem("vigil_voice_lang", val);
+                  } catch {
+                    /* ignore */
+                  }
+                }}
+                aria-pressed={voiceLang === val}
+                className={cn(
+                  "chip cursor-pointer text-xs",
+                  voiceLang === val ? "!border-ink !bg-ink text-white" : "text-muted hover:text-ink",
+                  val === "ur" && "urdu !leading-none py-1",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => setHistoryOpen((o) => !o)}
+            aria-expanded={historyOpen}
+            className={cn("chip cursor-pointer text-xs", historyOpen ? "!border-ink bg-surface text-ink" : "text-muted hover:text-ink")}
+          >
+            <History size={12} aria-hidden="true" />
+            History{threads.length > 0 ? ` (${threads.length})` : ""}
+          </button>
+          {msgs.length > 0 && (
+            <button type="button" onClick={startNewChat} className="chip cursor-pointer bg-lime/40 text-xs text-ink hover:bg-lime">
+              <Plus size={12} aria-hidden="true" />
+              New chat
             </button>
-          ))}
+          )}
         </div>
       </div>
+
+      <Collapse open={historyOpen}>
+        <div className="mb-1 rounded-2xl border border-line bg-surface p-3">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wide text-muted">Recent conversations</span>
+            {threads.length > 0 && (
+              <button type="button" onClick={clearHistory} className="text-xs text-muted underline underline-offset-2 hover:text-risk-ink">
+                Clear all
+              </button>
+            )}
+          </div>
+          {threads.length === 0 ? (
+            <p className="py-2 text-xs text-muted">No saved conversations yet. Your chats are tracked here automatically.</p>
+          ) : (
+            <ul className="flex max-h-56 flex-col gap-1.5 overflow-y-auto">
+              {threads.map((t) => {
+                const active = t.id === threadId && msgs.length > 0;
+                const isUrdu = URDU_RE.test(t.title);
+                return (
+                  <li
+                    key={t.id}
+                    className={cn(
+                      "flex items-center gap-2 rounded-xl border px-3 py-2 text-sm transition-colors",
+                      active ? "border-ink bg-white" : "border-line bg-white/70 hover:bg-white",
+                    )}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => loadThread(t)}
+                      className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left"
+                    >
+                      <span dir="auto" className={cn("truncate font-medium text-ink", isUrdu && "urdu !leading-[1.8]")}>
+                        {t.title}
+                      </span>
+                      <span className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] text-muted">
+                        {t.machineId !== "" && <span className="chip !px-2 !py-0 text-[11px]">{machineLabel(t.machineId)}</span>}
+                        <span>{fmtDate(t.updatedAt)}</span>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteThread(t.id)}
+                      aria-label="Delete conversation"
+                      className="shrink-0 rounded-full p-1 text-muted hover:text-risk-ink"
+                    >
+                      <Trash2 size={13} aria-hidden="true" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </Collapse>
 
       <div className="flex min-h-[260px] flex-col gap-3" role="log" aria-live="polite" aria-label="Conversation">
         {msgs.length === 0 && (
