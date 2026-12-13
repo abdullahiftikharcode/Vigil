@@ -40,7 +40,11 @@ export function ScorePanel() {
     const parsed = parseSensorCsv(text);
     setErrors(parsed.errors);
     setResult(null);
-    if (parsed.errors.length || parsed.rows.length === 0) return;
+    if (!parsed.errors.length && parsed.rows.length === 0) {
+      setErrors(["Paste at least one row first, or press Use example."]);
+      return;
+    }
+    if (parsed.errors.length) return;
     setBusy(true);
     try {
       const res = await api.score(parsed.rows);
@@ -159,7 +163,7 @@ export function ScorePanel() {
                 <p className="mb-2 text-sm font-medium">
                   Scored {result.length} {result.length === 1 ? "machine" : "machines"}
                 </p>
-                <ul className="flex flex-col gap-2">
+                <ul className="flex max-h-72 flex-col gap-2 overflow-y-auto">
                   {result.map((m) => (
                     <li key={m.machine_id} className="flex flex-wrap items-center gap-2 text-sm">
                       <span className="font-mono">{machineLabel(m.machine_id)}</span>

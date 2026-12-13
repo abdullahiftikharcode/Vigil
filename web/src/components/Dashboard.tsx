@@ -11,6 +11,7 @@ import { ScorePanel } from "./ScorePanel";
 import { CountUp, Marquee, Reveal } from "./Motion";
 import { StatusPill } from "./StatusPill";
 import { Empty } from "./ui";
+import { WakeStatus } from "./WakeStatus";
 
 function Hero({ total, counts }: { total: number; counts: { red: number; yellow: number; green: number } }) {
   return (
@@ -19,7 +20,18 @@ function Hero({ total, counts }: { total: number; counts: { red: number; yellow:
         <span className="rounded-[10px] border border-line bg-white px-3 py-1.5 text-[13px] font-medium">Factory floor · live view</span>
       </Reveal>
       <Reveal delay={70}>
-        <StatusPill counts={counts} total={total} />
+        {total > 0 ? (
+          <StatusPill counts={counts} total={total} />
+        ) : (
+          <div className="flex flex-col items-center gap-4">
+            <h1 className="text-[40px] font-medium leading-[1.05] tracking-[-0.04em] sm:text-[64px]">
+              Getting the
+              <br />
+              floor ready.
+            </h1>
+            <WakeStatus />
+          </div>
+        )}
       </Reveal>
       <Reveal delay={140}>
         <p className="max-w-[640px] text-base text-muted sm:text-lg">
@@ -38,6 +50,7 @@ function Stat({
   text,
   ready,
   delay,
+  pending,
 }: {
   label: string;
   value: string | number;
@@ -46,11 +59,12 @@ function Stat({
   text?: boolean;
   ready: boolean;
   delay: number;
+  pending?: boolean;
 }) {
   return (
     <Reveal delay={delay} className="h-full">
       <div className="card card-hover h-full !px-5 !py-4">
-        <div className="text-sm text-muted">{label}</div>
+        <div className="min-h-10 text-sm text-muted sm:min-h-0">{label}</div>
         <div
           className={cn(
             "flex items-center font-medium tracking-[-0.04em]",
@@ -58,9 +72,15 @@ function Stat({
             tone,
           )}
         >
-          {typeof value === "number" ? <CountUp value={value} ready={ready} /> : value}
+          {pending ? (
+            <span className="skeleton h-8 w-16 rounded-lg" aria-label="Loading" />
+          ) : typeof value === "number" ? (
+            <CountUp value={value} ready={ready} />
+          ) : (
+            value
+          )}
         </div>
-        <div className="text-xs text-muted">{note}</div>
+        <div className="text-xs text-muted">{pending ? "\u00a0" : note}</div>
       </div>
     </Reveal>
   );
@@ -111,6 +131,7 @@ export function Dashboard() {
   const gridRef = useRef<HTMLDivElement>(null);
   const gridSeen = useInView(gridRef);
   const ready = machines.length > 0;
+  const pending = loading && machines.length === 0;
 
   const counts = useMemo(() => {
     const c = { green: 0, yellow: 0, red: 0 };
@@ -152,10 +173,10 @@ export function Dashboard() {
       </div>
 
       <section aria-label="Summary" className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <Stat ready={ready} delay={0} label="Machines at risk" value={counts.red + counts.yellow} note={`${counts.red} risk, ${counts.yellow} watch`} />
-        <Stat ready={ready} delay={70} label="Predicted failures, next 24h" value={counts.red} note="Machines in the risk band" tone={counts.red ? "text-risk-ink" : undefined} />
-        <Stat ready={ready} delay={140} label="Open work orders" value={openWo} note={`${workOrders.length} in total`} />
-        <Stat ready={ready} delay={210} label="Model F1" value={f1 ?? "Not trained yet"} text={!f1} note={f1 ? "From the held-out test months" : "Appears when the model is merged"} />
+        <Stat pending={pending} ready={ready} delay={0} label="Machines at risk" value={counts.red + counts.yellow} note={`${counts.red} risk, ${counts.yellow} watch`} />
+        <Stat pending={pending} ready={ready} delay={70} label="Predicted failures, next 24h" value={counts.red} note="Machines in the risk band" tone={counts.red ? "text-risk-ink" : undefined} />
+        <Stat pending={pending} ready={ready} delay={140} label="Open work orders" value={openWo} note={`${workOrders.length} in total`} />
+        <Stat pending={pending} ready={ready} delay={210} label="Model F1" value={f1 ?? "Not trained yet"} text={!f1} note={f1 ? "From the held-out test months" : "Appears when the model is merged"} />
       </section>
 
       <Reveal>
@@ -172,7 +193,7 @@ export function Dashboard() {
                   {source ? ` · ${source} data` : ""} · refreshes every 30 seconds
                 </>
               ) : (
-                "Loading..."
+                "Loading machines…"
               )}
             </p>
           </div>
@@ -225,7 +246,7 @@ export function Dashboard() {
         {loading && machines.length === 0 ? (
           <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10" aria-busy="true">
             {Array.from({ length: 20 }).map((_, i) => (
-              <div key={i} className="h-[52px] rounded-xl bg-surface" />
+              <div key={i} className="skeleton h-[52px] rounded-xl" style={{ animationDelay: `${(i % 10) * 90}ms` }} />
             ))}
           </div>
         ) : shown.length === 0 ? (

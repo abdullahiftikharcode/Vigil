@@ -4,6 +4,7 @@ import { Reveal } from "@/components/Motion";
 import { Empty, SectionTitle } from "@/components/ui";
 import { ScorePanel } from "@/components/ScorePanel";
 import { useVigil } from "@/lib/store";
+import { WakeStatus } from "@/components/WakeStatus";
 
 const pc = (n: number) => `${(n * 100).toFixed(1)}%`;
 
@@ -16,9 +17,14 @@ export default function ModelPage() {
       <div>
         <SectionTitle sub="How well the failure model does on months it never saw during training.">Model accuracy</SectionTitle>
         {loading && !metrics ? (
-          <p className="text-muted" role="status">
-            Loading metrics...
-          </p>
+          <div className="flex flex-col gap-4">
+            <WakeStatus className="self-start" />
+            <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4" aria-busy="true">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="skeleton h-[104px] rounded-2xl" />
+              ))}
+            </div>
+          </div>
         ) : !ready ? (
           <Empty title="Model metrics appear when the trained model is merged">
             Until then the dashboard shows sample scores. You can still paste sensor rows below to try the scoring flow.

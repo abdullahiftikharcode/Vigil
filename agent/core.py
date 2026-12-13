@@ -244,10 +244,33 @@ Return ONE JSON object with keys:
     return {"steps": steps, "citations": cits}
 
 
+# Urdu hint for Whisper: sets the script and teaches it shop-floor words.
+URDU_PROMPT = ("موٹر بہت گرم ہو رہی ہے، بیئرنگ سے آواز آ رہی ہے۔ "
+               "پمپ کا پریشر کم ہے، وائبریشن زیادہ ہے۔ مشین نمبر سات۔")
+_HINDI_OR_URDU = {"hindi", "urdu", "hi", "ur", "punjabi", "pa"}
+
+
+def _whisper(client, filename, audio_bytes, **kw):
+    return client.audio.transcriptions.create(
+        file=(filename or "audio.webm", audio_bytes), response_format="verbose_json",
+        temperature=0, **kw)
+
+
 def transcribe(audio_bytes: bytes, filename: str = "audio.webm") -> dict:
+    """Speech to text. Urdu speech always comes back in Urdu script, never Hindi.
+
+    Pass 1 lets Whisper detect the language (so English stays English). If it hears
+    Hindi/Urdu, or writes Devanagari, pass 2 re-transcribes with language='ur' and
+    an Urdu prompt, using the full large-v3 model for accuracy.
+    """
     client = llm.groq_client()
-    resp = client.audio.transcriptions.create(
-        file=(filename or "audio.webm", audio_bytes), model=llm.WHISPER_MODEL,
-        response_format="json", temperature=0)
-    text = (getattr(resp, "text", None) or "").strip()
+    first = _whisper(client, filename, audio_bytes, model=llm.WHISPER_MODEL)
+    text = (getattr(first, "text", None) or "").strip()
+    heard = (getattr(first, "language", None) or "").strip().lower()
+    devanagari = any("\u0900" <= ch <= "\u097f" for ch in text)
+    if heard in _HINDI_OR_URDU or devanagari:
+        second = _whisper(client, filename, audio_bytes, model=llm.WHISPER_URDU_MODEL,
+                          language="ur", prompt=URDU_PROMPT)
+        text = (getattr(second, "text", None) or "").strip() or text
+        return {"text": text, "language": "ur"}
     return {"text": text, "language": detect_language(text) if text else "en"}

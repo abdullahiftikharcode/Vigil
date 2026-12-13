@@ -43,8 +43,12 @@ volume = modal.Volume.from_name("vigil-data", create_if_missing=True)
     image=image,
     secrets=[secret],
     volumes={f"{APP_DIR}/api/data": volume},
-    min_containers=1,
+    # Scale to zero: no container runs (or bills) while nobody uses the app.
+    # The web app pings /api/health on open and every few minutes while a tab is
+    # visible, so the container wakes on first visit and sleeps 5 min after the last.
+    min_containers=0,
     max_containers=1,
+    scaledown_window=300,
     timeout=3600,
     cpu=2,
     memory=2048,
@@ -56,6 +60,15 @@ def web():
     import time
 
     from api.main import app as fastapi_app
+    from agent import ingest
+
+    # Load the embedding model and manual index before taking requests, so the
+    # first chat after a wake-up is as fast as any other. The web app shows its
+    # "getting ready" state while this runs.
+    try:
+        ingest.search("pump vibration")
+    except Exception as e:
+        print("agent preload failed:", e)
 
     def _commit_loop():  # persist work_orders.json written under api/data
         while True:

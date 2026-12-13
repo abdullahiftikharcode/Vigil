@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { Database } from "lucide-react";
 import { LogoMark } from "./ui";
-import { useDemo } from "@/lib/store";
+import { useDemo, useWake } from "@/lib/store";
 import { cn } from "@/lib/format";
 
 const LINKS = [
@@ -17,6 +17,7 @@ const LINKS = [
 export function Nav() {
   const path = usePathname();
   const demo = useDemo();
+  const wake = useWake();
   const list = useRef<HTMLUListElement>(null);
   const bar = useRef<HTMLSpanElement>(null);
   const isActive = (href: string) => (href === "/" ? path === "/" || path.startsWith("/machines") : path.startsWith(href));
@@ -35,7 +36,7 @@ export function Nav() {
         return;
       }
       b.style.opacity = "1";
-      b.style.transform = `translateX(${a.offsetLeft + (a.parentElement as HTMLElement).offsetLeft}px) scaleX(${a.offsetWidth})`;
+      b.style.transform = `translateX(${a.offsetLeft}px) scaleX(${a.offsetWidth})`;
     };
     place(bar.current?.dataset.ready === "1");
     if (bar.current) bar.current.dataset.ready = "1";
@@ -73,6 +74,12 @@ export function Nav() {
           <span ref={bar} aria-hidden="true" className="nav-bar" />
         </ul>
         <div className="flex items-center gap-2">
+          {wake.reconnecting && !demo && (
+            <span role="status" className="chip text-muted">
+              <span className="wake-dot" aria-hidden="true" />
+              Reconnecting…
+            </span>
+          )}
           {demo && (
             <span className="chip bg-pill" title="The API is not reachable, so the app shows sample data">
               <Database size={12} aria-hidden="true" />

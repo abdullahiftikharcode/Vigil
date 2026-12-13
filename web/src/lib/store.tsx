@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { api, demoStore } from "./api";
+import { api, demoStore, startKeepAlive, wakeStore } from "./api";
 import type { Health, Machine, Metrics, WorkOrder } from "./types";
 
 type State = {
@@ -62,6 +62,17 @@ export function VigilProvider({ children }: { children: React.ReactNode }) {
     };
   }, [refresh]);
 
+  // Keep the API awake only while the tab is visible.
+  useEffect(() => startKeepAlive(), []);
+
+  // When the API comes back after a gap (demo data or a reconnect), load the real data.
+  const phase = useSyncExternalStore(wakeStore.subscribe, () => wakeStore.get().phase, () => wakeStore.getServer().phase);
+  const prevPhase = useRef(phase);
+  useEffect(() => {
+    if (prevPhase.current !== "ready" && phase === "ready" && !busy.current) void refresh();
+    prevPhase.current = phase;
+  }, [phase, refresh]);
+
   const applyScored = useCallback((scored: Machine[]) => {
     setMachines((cur) => {
       const ids = new Set(scored.map((s) => s.machine_id));
@@ -86,4 +97,9 @@ export function useVigil(): State {
 
 export function useDemo(): boolean {
   return useSyncExternalStore(demoStore.subscribe, demoStore.get, demoStore.getServer);
+}
+
+/** Readiness of the API (waking up, ready, or gave up), plus the quiet "reconnecting" flag. */
+export function useWake() {
+  return useSyncExternalStore(wakeStore.subscribe, wakeStore.get, wakeStore.getServer);
 }

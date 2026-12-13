@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, ChevronDown, Mic, Send, Square, Wrench } from "lucide-react";
 import { Collapse } from "./Motion";
+import { WakeStatus } from "./WakeStatus";
 import { api } from "@/lib/api";
 import { cn, fmtDate, machineLabel } from "@/lib/format";
 import { useVigil } from "@/lib/store";
@@ -20,6 +21,7 @@ const EXAMPLES = [
   "موٹر سے بہت شور آ رہا ہے",
 ];
 
+const URDU_RE = /[؀-ۿ]/;
 const LANG_LABEL = { en: "English", ur: "Urdu", roman_ur: "Roman Urdu" } as const;
 
 function AnswerCard({ msg }: { msg: Extract<Msg, { role: "assistant" }> }) {
@@ -50,18 +52,18 @@ function AnswerCard({ msg }: { msg: Extract<Msg, { role: "assistant" }> }) {
   return (
     <div className="rise flex max-w-[92%] flex-col gap-3 rounded-2xl bg-[#f6f6f3] p-4 text-[15px]">
       <div dir={rtl ? "rtl" : "ltr"} lang={rtl ? "ur" : undefined} className={cn("flex flex-col gap-3", rtl && "urdu text-right")}>
-        <p className="leading-relaxed">{a.answer}</p>
+        <p className={cn("leading-relaxed", rtl && "!leading-[2.2]")}>{a.answer}</p>
         {a.steps.length > 0 && (
           <ol className={cn("flex list-decimal flex-col gap-1.5", rtl ? "pr-5" : "pl-5")}>
             {a.steps.map((s, i) => (
-              <li key={i} className="pl-1">
+              <li key={i} className="ps-1">
                 {s}
               </li>
             ))}
           </ol>
         )}
         {a.explanation && (
-          <p className="rounded-xl border border-dashed border-[#c9cac4] bg-white p-3 text-sm">
+          <p className={cn("rounded-xl border border-dashed border-[#c9cac4] bg-white p-3 text-sm", rtl && "!leading-[2.2]")}>
             <span className="font-semibold">{rtl ? "وجہ: " : "Why: "}</span>
             {a.explanation}
           </p>
@@ -155,7 +157,14 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
   const [busy, setBusy] = useState(false);
   const [rec, setRec] = useState<"idle" | "recording" | "transcribing">("idle");
   const [micError, setMicError] = useState<string | null>(null);
+  const [level, setLevel] = useState(0);
   const recorder = useRef<MediaRecorder | null>(null);
+  const stream = useRef<MediaStream | null>(null);
+  const audioCtx = useRef<AudioContext | null>(null);
+  const meter = useRef<ReturnType<typeof setInterval> | null>(null);
+  const cap = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const discard = useRef(false);
+  const inputRef = useRef<HTMLInputElement>(null);
   const chunks = useRef<Blob[]>([]);
   const nextId = useRef(1);
   const endRef = useRef<HTMLDivElement>(null);
@@ -166,6 +175,7 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
   }, [machineId]);
 
   useEffect(() => {
+    if (msgs.length === 0) return; // don't scroll the page on first load
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [msgs, busy]);
 
@@ -186,6 +196,27 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
     }
   }
 
+  const stopAll = useCallback(() => {
+    if (meter.current) clearInterval(meter.current);
+    if (cap.current) clearTimeout(cap.current);
+    meter.current = null;
+    cap.current = null;
+    void audioCtx.current?.close().catch(() => {});
+    audioCtx.current = null;
+    stream.current?.getTracks().forEach((t) => t.stop());
+    stream.current = null;
+    setLevel(0);
+  }, []);
+
+  // Release the microphone if the page is left mid-recording.
+  useEffect(() => {
+    return () => {
+      discard.current = true;
+      if (recorder.current?.state === "recording") recorder.current.stop();
+      stopAll();
+    };
+  }, [stopAll]);
+
   async function toggleMic() {
     setMicError(null);
     if (rec === "recording") {
@@ -197,12 +228,18 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mr = new MediaRecorder(stream);
+      const st = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.current = st;
+      const mr = new MediaRecorder(st);
       chunks.current = [];
+      discard.current = false;
       mr.ondataavailable = (e) => e.data.size && chunks.current.push(e.data);
       mr.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
+        stopAll();
+        if (discard.current) {
+          setRec("idle");
+          return;
+        }
         setRec("transcribing");
         try {
           const blob = new Blob(chunks.current, { type: mr.mimeType || "audio/webm" });
@@ -210,16 +247,55 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
           const r = await api.voice(blob, `voice.${ext}`);
           setInput(r.text);
           setRec("idle");
-          await send(r.text);
+          // Let the person review or edit, then press Enter.
+          setTimeout(() => {
+            const el = inputRef.current;
+            el?.focus();
+            el?.setSelectionRange(el.value.length, el.value.length);
+          }, 0);
         } catch (e) {
           setMicError(e instanceof Error ? e.message : "Could not transcribe that. Try again or type.");
           setRec("idle");
         }
       };
       recorder.current = mr;
+
+      // Level meter and auto-stop after ~1.5 s of silence (hard cap 30 s).
+      const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (AC) {
+        const ctx = new AC();
+        audioCtx.current = ctx;
+        const an = ctx.createAnalyser();
+        an.fftSize = 1024;
+        ctx.createMediaStreamSource(st).connect(an);
+        const buf = new Uint8Array(an.fftSize);
+        const startedAt = Date.now();
+        let lastVoice = 0;
+        meter.current = setInterval(() => {
+          an.getByteTimeDomainData(buf);
+          let sum = 0;
+          for (const v of buf) sum += ((v - 128) / 128) ** 2;
+          const rms = Math.sqrt(sum / buf.length);
+          setLevel(Math.min(1, rms * 8));
+          const now = Date.now();
+          if (rms > 0.02) lastVoice = now;
+          if (lastVoice && now - lastVoice > 1500) {
+            if (mr.state === "recording") mr.stop();
+          }
+          else if (!lastVoice && now - startedAt > 8000) {
+            discard.current = true;
+            setMicError("We did not hear anything. Try again, closer to the microphone.");
+            if (mr.state === "recording") mr.stop();
+          }
+        }, 80);
+      }
+      cap.current = setTimeout(() => {
+        if (mr.state === "recording") mr.stop();
+      }, 30000);
       mr.start();
       setRec("recording");
     } catch {
+      stopAll();
       setMicError("Microphone blocked. Allow microphone access in your browser, or type your question.");
       setRec("idle");
     }
@@ -302,6 +378,28 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
         <div ref={endRef} />
       </div>
 
+      <WakeStatus className="self-start" />
+
+      {rec !== "idle" && (
+        <div role="status" className="flex items-center gap-3 text-sm text-muted">
+          {rec === "recording" ? (
+            <>
+              <span className="flex h-5 items-center gap-[3px]" aria-hidden="true">
+                {[0.5, 0.8, 1, 0.8, 0.5].map((w, i) => (
+                  <i key={i} className="block w-[3px] rounded-full bg-risk transition-[height] duration-100" style={{ height: `${4 + Math.round(level * w * 16)}px` }} />
+                ))}
+              </span>
+              Listening… stops by itself when you pause
+            </>
+          ) : (
+            <>
+              <span className="wake-dot" aria-hidden="true" />
+              Transcribing…
+            </>
+          )}
+        </div>
+      )}
+
       {micError && (
         <p role="alert" className="text-sm text-risk-ink">
           {micError}
@@ -320,9 +418,11 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
         </label>
         <input
           id="ask-input"
+          ref={inputRef}
           dir="auto"
-          className="field flex-1"
-          placeholder={rec === "recording" ? "Listening..." : rec === "transcribing" ? "Transcribing..." : "Apna masla likhein ya bolein..."}
+          lang={URDU_RE.test(input) ? "ur" : undefined}
+          className={cn("field min-w-0 flex-1", URDU_RE.test(input) && "urdu !leading-[1.6] text-[17px]")}
+          placeholder={rec === "recording" ? "Listening…" : rec === "transcribing" ? "Transcribing…" : "Apna masla likhein ya bolein..."}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           autoComplete="off"

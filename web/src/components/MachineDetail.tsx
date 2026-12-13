@@ -7,7 +7,8 @@ import { api } from "@/lib/api";
 import { fmtDate, machineLabel, pct } from "@/lib/format";
 import type { HistoryEvent, Machine, WorkOrder } from "@/lib/types";
 import { useVigil } from "@/lib/store";
-import { StatusBadge } from "./ui";
+import { Empty, StatusBadge } from "./ui";
+import { WakeStatus } from "./WakeStatus";
 
 const KIND = {
   error: { label: "Error", Icon: AlertTriangle },
@@ -65,9 +66,18 @@ export function MachineDetail({ machineId, headingId }: { machineId: number; hea
 
   if (!shown) {
     return (
-      <p role={error ? "alert" : "status"} className="text-muted">
-        {loaded === machineId ? error ?? `Machine ${machineId} was not found.` : "Loading machine..."}
-      </p>
+      loaded === machineId ? (
+        <div role="alert">
+          <Empty title={`Machine ${machineId} was not found`}>{error ?? "Check the ID, or pick a machine from the dashboard."}</Empty>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3" aria-busy="true">
+          <WakeStatus className="self-start" />
+          <div className="skeleton h-8 w-48 rounded-lg" />
+          <div className="skeleton h-24 rounded-xl" />
+          <div className="skeleton h-24 rounded-xl" />
+        </div>
+      )
     );
   }
 

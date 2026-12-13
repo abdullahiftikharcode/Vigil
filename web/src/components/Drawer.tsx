@@ -7,6 +7,7 @@ import { MachineDetail } from "./MachineDetail";
 
 export function MachineDrawer({ machineId, onClose }: { machineId: number; onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
   const [closing, setClosing] = useState(false);
   const onCloseRef = useRef(onClose);
   useEffect(() => {
@@ -23,6 +24,24 @@ export function MachineDrawer({ machineId, onClose }: { machineId: number; onClo
     closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") requestClose();
+      if (e.key === "Tab") {
+        // Keep keyboard focus inside the panel while it is open.
+        const items = Array.from(panelRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]):not([tabindex="-1"]), input, select, textarea') ?? []);
+        if (!items.length) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        const cur = document.activeElement;
+        if (!panelRef.current?.contains(cur)) {
+          e.preventDefault();
+          first.focus();
+        } else if (e.shiftKey && cur === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && cur === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
@@ -37,6 +56,7 @@ export function MachineDrawer({ machineId, onClose }: { machineId: number; onClo
     <div className="fixed inset-0 z-40">
       <button type="button" aria-label="Close machine panel" tabIndex={-1} onClick={requestClose} className={`absolute inset-0 bg-[rgba(31,32,28,0.32)] ${closing ? "backdrop-out" : "backdrop-in"}`} />
       <aside
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="drawer-title"

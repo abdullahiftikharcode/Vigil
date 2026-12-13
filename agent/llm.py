@@ -10,6 +10,7 @@ load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 GROQ_MODEL = "llama-3.3-70b-versatile"
 WHISPER_MODEL = "whisper-large-v3-turbo"
+WHISPER_URDU_MODEL = "whisper-large-v3"  # slower, better Urdu
 _clients: dict = {}
 
 

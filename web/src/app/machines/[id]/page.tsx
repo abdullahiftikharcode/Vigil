@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
+import { Empty } from "@/components/ui";
 import { MachineDetail } from "@/components/MachineDetail";
 
 export default function MachinePage() {
@@ -15,7 +16,7 @@ export default function MachinePage() {
         Back to dashboard
       </Link>
       <div className="card">
-        {Number.isInteger(id) && id > 0 ? <MachineDetail machineId={id} /> : <p role="alert">That is not a valid machine ID.</p>}
+        {Number.isInteger(id) && id > 0 ? <MachineDetail machineId={id} /> : <div role="alert"><Empty title="That is not a valid machine ID">Machine IDs are whole numbers, like 7 or 23.</Empty></div>}
       </div>
     </div>
   );
