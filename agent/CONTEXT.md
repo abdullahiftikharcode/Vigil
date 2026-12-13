@@ -2,11 +2,12 @@
 
 One job: take a technician's question (Urdu, Roman Urdu or English; text or voice) plus a machine's risk and history, and return repair steps with manual page references, related past repairs and an explanation. Entry points: `_shared/api-contract.md`, "Python entry points".
 
-status: not started
+status: working; `check.md` passes (6 questions, EN/Roman Urdu/Urdu, Gemini + Groq fallback). Voice (`transcribe`) untested without audio.
 
 ## Inputs
 - Working: the technician's question; `predict()` output for the machine (shape in `_shared/prediction-contract.md`)
-- Reference: machine manual PDFs in `agent/manuals/`
+- Reference: machine manual PDFs in `agent/manuals/`, now `Wilo-Vertical-Turbine-IOM.pdf` (source in `agent/manuals/SOURCES.md`); index auto-builds into `agent/index/` (gitignored)
+- Config: `.env` (`GEMINI_API_KEY`, `GEMINI_MODEL`, `GROQ_API_KEY`); LLM code falls back to newer model names if the configured one is retired
 - Working: the machine's history events, passed in by `api/`
 - Reference: `_shared/api-contract.md` (`ChatAnswer` shape)
 
@@ -22,4 +23,4 @@ Do NOT load: `ml/` internals. Call `predict()` only.
 - `ChatAnswer` dicts; work-order steps; transcripts
 
 ## Check
-Run `python agent/check.py`: a fixed set of questions (English, Urdu script, Roman Urdu) each returns a valid `ChatAnswer` in the question's language with at least one citation whose page really contains the cited snippet. Writes `agent/check.md`, first line `pass` or `fail: <why>`.
+Run `.venv\Scripts\python agent/check.py` from the repo root: a fixed set of questions (English, Urdu script, Roman Urdu) each returns a valid `ChatAnswer` in the question's language with at least one citation whose page really contains the cited snippet. Writes `agent/check.md`, first line `pass` or `fail: <why>`.
