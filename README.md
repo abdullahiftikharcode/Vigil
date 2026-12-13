@@ -20,4 +20,4 @@ Full setup and run steps will be added as the app lands.
 ## Team
 
 - Ahmad (ahmad1036): agent, dashboard, deployment
-- (ML owner): failure-prediction model
+- [ML owner]: failure-prediction model

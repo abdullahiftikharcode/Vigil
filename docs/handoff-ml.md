@@ -33,7 +33,8 @@ vigil/
 │   ├── check.py                   validates predict() against the contract (already written)
 │   └── artifacts/                 model.pkl, thresholds.json, metrics.json
 ├── agent/                         Ahmad: RAG, history search, tools
-└── app/                           Ahmad: dashboard / UI
+├── api/                           Ahmad: FastAPI server
+└── web/                           Ahmad: Next.js dashboard / UI
 ```
 
 ICM rules that apply to you:

@@ -1,6 +1,6 @@
 # Prediction contract - what `predict()` takes and returns
 
-The one seam between the ML half (`ml/`) and the app half (`agent/`, `app/`). Change it only when both owners agree, and update this file in the same PR as the code. `python ml/check.py` enforces it.
+The one seam between the ML half (`ml/`) and the app half (`agent/`, `api/`, `web/`). Change it only when both owners agree, and update this file in the same PR as the code. `python ml/check.py` enforces it.
 
 ## The function
 
