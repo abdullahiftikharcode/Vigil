@@ -61,6 +61,7 @@ body {
   border-radius: 8px;
 }
 
+@layer components {
 .card {
   background: #fff;
   border: 1px solid var(--line);
@@ -139,6 +140,8 @@ textarea.field {
 }
 .field::placeholder {
   color: #8a8c85;
+}
+
 }
 
 /* Status colors: shape + label always shown; text uses darker inks for 4.5:1. */

@@ -32,11 +32,19 @@ function Hero({ total, red }: { total: number; red: number }) {
   );
 }
 
-function Stat({ label, value, note, tone }: { label: string; value: string; note: string; tone?: string }) {
+function Stat({ label, value, note, tone, text }: { label: string; value: string; note: string; tone?: string; text?: boolean }) {
   return (
     <div className="card !px-5 !py-4">
       <div className="text-sm text-muted">{label}</div>
-      <div className={cn("text-[36px] font-medium leading-tight tracking-[-0.04em] sm:text-[40px]", tone)}>{value}</div>
+      <div
+        className={cn(
+          "flex items-center font-medium tracking-[-0.04em]",
+          text ? "h-[56px] text-lg text-muted sm:h-[60px]" : "h-[56px] text-[36px] leading-tight sm:h-[60px] sm:text-[40px]",
+          tone,
+        )}
+      >
+        {value}
+      </div>
       <div className="text-xs text-muted">{note}</div>
     </div>
   );
@@ -115,7 +123,7 @@ export function Dashboard() {
         <Stat label="Machines at risk" value={String(counts.red + counts.yellow)} note={`${counts.red} risk, ${counts.yellow} watch`} />
         <Stat label="Predicted failures, next 24h" value={String(counts.red)} note="Machines in the risk band" tone={counts.red ? "text-risk-ink" : undefined} />
         <Stat label="Open work orders" value={String(openWo)} note={`${workOrders.length} in total`} />
-        <Stat label="Model F1" value={f1 ?? "Not trained yet"} note={f1 ? "From the held-out test months" : "Appears when the model is merged"} />
+        <Stat label="Model F1" value={f1 ?? "Not trained yet"} text={!f1} note={f1 ? "From the held-out test months" : "Appears when the model is merged"} />
       </section>
 
       <section aria-labelledby="grid-title" className="card !rounded-[20px]">

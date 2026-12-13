@@ -16,8 +16,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${mono.variable} ${urdu.variable}`}>
-      <body className="relative min-h-screen overflow-x-hidden">
+    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${mono.variable} ${urdu.variable}`}>
+      <body suppressHydrationWarning className="relative min-h-screen overflow-x-hidden">
         <div className="grid-bg" aria-hidden="true" />
         <VigilProvider>
           <a
