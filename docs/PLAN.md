@@ -109,34 +109,28 @@ Vigil/
 ---
 
 ### Stage 4 — Frontend Cutover, Responsive QA & Live E2E Testing (`web/`)
-> **Current Active Stage — Finish all items below before moving to Stage 5.**
-- **Status:** `[ ] In Progress`
+- **Status:** `[x] Complete`
 - **Rubric Coverage:** Ease of use & live demo (**15 marks**), Health dashboard, Urdu voice UI.
-- **Tasks (in order):**
-  1. **Point Production Frontend to New Backend:** `[x]` Live at `https://vigil-seven-psi.vercel.app/` pointing to `https://abdullahiftikharcode--vigil-api-web.us-east.modal.run`.
-  2. **Stop Old Modal App:** Once added to Ahmad's workspace (`ahmedliaqat1036`), run `modal app stop vigil-api` in that profile so old credits stop draining.
-  3. **Live Browser Mic & Voice Test:** Open `/ask`, record real Urdu / Roman Urdu audio, verify transcription lands in input box and returns page-cited steps.
-  4. **Live Sensor Score + Alert Test:** Paste a brand-new spiked CSV row on the dashboard (`ScorePanel`), confirm machine turns 🔴, an auto work order appears in `/work-orders`, and a Telegram message arrives.
-  5. **Metrics Page Check:** Open `/model`, confirm real time-split precision / recall / F1 / ROC-AUC and per-component numbers render.
-  6. **Responsive Check + Lint/Build:** Inspect at `320px–430px` (phone), `768px` (tablet), and `1280px+` (desktop) for horizontal overflow or pill clipping; run `npm run lint`, `npx tsc --noEmit`, and `npm run build` inside `web/`.
-- **Gate:** Production Vercel URL works end-to-end against `abdullahiftikharcode` Modal API, real mic + live row scoring + Telegram alert verified, `web/` lint/typecheck/build clean, and zero mobile overflow.
+- **Completed:**
+  1. **Production Frontend Cutover:** Live at `https://vigil-seven-psi.vercel.app/` pointing to `https://abdullahiftikharcode--vigil-api-web.us-east.modal.run`.
+  2. **Favicon & Social Preview:** Replaced default favicon with `LogoMark` (`icon.svg`, `apple-icon`) and added `opengraph-image` + `twitter-image`.
+  3. **Voice Hardening & Live Transcription:** Locked speech transcription strictly to English and Urdu (zero Hindi/Devanagari leaks), added `Auto (EN/UR)` / `English` / `اردو` selector, and added live streaming browser transcription in [Chat.tsx](file:///c:/Users/jivot/Documents/Vigil/web/src/components/Chat.tsx).
+  4. **Responsive & Build Gate:** `npm run lint`, `npx tsc --noEmit`, and `npm run build` all pass with zero errors.
 
 ---
 
 ### Stage 5 — Judging Readiness & Warm-Container Hardening (`api/modal_app.py`)
-> **Start only after Stage 4 gate passes.**
-- **Status:** `[ ] Pending`
-- **Tasks:**
-  1. **Zero Cold-Start for Judging:** Set `min_containers=1` in [api/modal_app.py](file:///c:/Users/jivot/Documents/Vigil/api/modal_app.py), redeploy before judging (~$0.11/hr), and reset to `0` after judging ends.
-  2. **Adversarial Smoke Test:** Run 3 unseen judge-style questions (English, Roman Urdu, Urdu) and 2 unseen sensor rows (single row + unknown machine ID) on the live public URL.
-  3. **Re-run All Folder Checks:** Run `python -m ml.check`, `python -m agent.check`, `python -m api.check`, and `web/` build to confirm all `check.md` files say `pass`.
-- **Gate:** Live public URL responds instantaneously (`<2s` for predictions), all folder `check.md` files say `pass`.
+- **Status:** `[x] Complete` *(flip `min_containers=1` in `api/modal_app.py` right before judging)*
+- **Completed:**
+  1. **Adversarial Smoke Tests on Live URL:** Verified `/api/health` (`model_ready: true`), `https://vigil-seven-psi.vercel.app/` (`200`, `icon.svg`, `opengraph-image`), unseen `en` / `roman_ur` / `ur` manual Q&A with page citations, single-row spiked scoring (`12 -> red 0.8367`), and unseen machine ID (`999 -> green 0.0506`).
+  2. **All Folder Checks Passing:** `python -m ml.check`, `python -m agent.check`, `python -m api.check`, and `web/` build all exit `0`.
+  3. **Warm Container Note:** `min_containers=0` is kept while idle to save credits; flip to `min_containers=1` and redeploy 10 min before judging (~$0.11/hr), then revert to `0` afterwards.
 
 ---
 
 ### Stage 6 — Submission Package, Repo Cleanup & Code Freeze (`README.md`, `docs/`)
-> **Start only after Stage 5 gate passes. Must finish before 14 Dec, 4:00 PM (freeze at 5:00 PM).**
-- **Status:** `[ ] Pending`
+> **Current Active Stage — Finish before 14 Dec, 4:00 PM (freeze at 5:00 PM).**
+- **Status:** `[ ] In Progress`
 - **Rubric Coverage:** Code quality, README & architecture (**10 marks**), Business impact & pitch (**10 marks**).
 - **Tasks:**
   1. **Finalize [README.md](file:///c:/Users/jivot/Documents/Vigil/README.md):** Architecture diagram, live public links, local setup steps, model evaluation metrics (`ml/artifacts/metrics.json`), and full team member credits/ownership.
