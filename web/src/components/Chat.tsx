@@ -1,0 +1,334 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { CheckCircle2, ChevronDown, Mic, Send, Square, Wrench } from "lucide-react";
+import { api } from "@/lib/api";
+import { cn, fmtDate, machineLabel } from "@/lib/format";
+import { useVigil } from "@/lib/store";
+import type { ChatAnswer, WorkOrder } from "@/lib/types";
+import Link from "next/link";
+
+type Msg =
+  | { id: number; role: "user"; text: string }
+  | { id: number; role: "assistant"; answer: ChatAnswer; machineId?: number; question: string }
+  | { id: number; role: "error"; text: string };
+
+const EXAMPLES = [
+  "motor bohat garam ho rahi hai aur awaaz aa rahi hai",
+  "Bearing noise on pump, what should I check?",
+  "موٹر سے بہت شور آ رہا ہے",
+];
+
+const LANG_LABEL = { en: "English", ur: "Urdu", roman_ur: "Roman Urdu" } as const;
+
+function AnswerCard({ msg }: { msg: Extract<Msg, { role: "assistant" }> }) {
+  const { addWorkOrder } = useVigil();
+  const a = msg.answer;
+  const rtl = a.language === "ur";
+  const [openCite, setOpenCite] = useState<number | null>(null);
+  const [wo, setWo] = useState<WorkOrder | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function create() {
+    if (!msg.machineId) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const w = await api.createWorkOrder(msg.machineId, msg.question);
+      addWorkOrder(w);
+      setWo(w);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not create the work order");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="rise flex max-w-[92%] flex-col gap-3 rounded-2xl bg-[#f6f6f3] p-4 text-[15px]">
+      <div dir={rtl ? "rtl" : "ltr"} lang={rtl ? "ur" : undefined} className={cn("flex flex-col gap-3", rtl && "urdu text-right")}>
+        <p className="leading-relaxed">{a.answer}</p>
+        {a.steps.length > 0 && (
+          <ol className={cn("flex list-decimal flex-col gap-1.5", rtl ? "pr-5" : "pl-5")}>
+            {a.steps.map((s, i) => (
+              <li key={i} className="pl-1">
+                {s}
+              </li>
+            ))}
+          </ol>
+        )}
+        {a.explanation && (
+          <p className="rounded-xl border border-dashed border-[#c9cac4] bg-white p-3 text-sm">
+            <span className="font-semibold">{rtl ? "وجہ: " : "Why: "}</span>
+            {a.explanation}
+          </p>
+        )}
+      </div>
+
+      {a.citations.length > 0 && (
+        <div>
+          <div className="flex flex-wrap gap-2" aria-label="Sources">
+            {a.citations.map((c, i) => (
+              <button
+                key={i}
+                type="button"
+                className="chip cursor-pointer bg-pill hover:brightness-95"
+                aria-expanded={openCite === i}
+                aria-controls={`cite-${msg.id}-${i}`}
+                onClick={() => setOpenCite(openCite === i ? null : i)}
+                title={c.snippet}
+              >
+                Manual p. {c.page}
+                <ChevronDown size={12} aria-hidden="true" className={cn("transition-transform duration-200", openCite === i && "rotate-180")} />
+              </button>
+            ))}
+          </div>
+          {openCite !== null && a.citations[openCite] && (
+            <blockquote id={`cite-${msg.id}-${openCite}`} className="rise mt-2 rounded-xl border-l-2 border-ink bg-white px-3 py-2 text-sm">
+              <span className="text-xs text-muted">
+                {a.citations[openCite].source}, page {a.citations[openCite].page}
+              </span>
+              <br />
+              {a.citations[openCite].snippet}
+            </blockquote>
+          )}
+        </div>
+      )}
+
+      {a.history_matches.length > 0 && (
+        <div className="text-sm">
+          <p className="mb-1 font-semibold">Similar past events</p>
+          <ul className="flex flex-col gap-0.5 text-muted">
+            {a.history_matches.map((h, i) => (
+              <li key={i}>
+                <span className="font-mono text-ink">{h.detail}</span> · {h.kind} · <span className="font-mono">{fmtDate(h.datetime)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        {a.suggested_work_order && !wo && (
+          <button type="button" className="btn btn-primary btn-sm" onClick={create} disabled={busy || !msg.machineId}>
+            <Wrench size={14} aria-hidden="true" />
+            {busy ? "Creating..." : "Create work order"}
+          </button>
+        )}
+        {a.suggested_work_order && !msg.machineId && !wo && <span className="text-xs text-muted">Pick a machine above to create one.</span>}
+        <span className="chip ml-auto text-muted">
+          {LANG_LABEL[a.language]} · answered by {a.provider}
+        </span>
+      </div>
+      {err && (
+        <p role="alert" className="text-sm text-risk-ink">
+          {err}
+        </p>
+      )}
+      {wo && (
+        <p role="status" className="flex flex-wrap items-center gap-1.5 text-sm">
+          <CheckCircle2 size={16} className="text-ok-ink" aria-hidden="true" />
+          <span className="font-mono">{wo.id}</span> created for {machineLabel(wo.machine_id)}, assigned to {wo.assigned_to}.
+          <Link href="/work-orders" className="font-medium underline underline-offset-4">
+            View work orders
+          </Link>
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function Chat({ initialMachine }: { initialMachine?: number }) {
+  const { machines } = useVigil();
+  const [machineId, setMachineId] = useState<number | "">(initialMachine ?? "");
+  const [input, setInput] = useState("");
+  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [rec, setRec] = useState<"idle" | "recording" | "transcribing">("idle");
+  const [micError, setMicError] = useState<string | null>(null);
+  const recorder = useRef<MediaRecorder | null>(null);
+  const chunks = useRef<Blob[]>([]);
+  const nextId = useRef(1);
+  const endRef = useRef<HTMLDivElement>(null);
+  const machineRef = useRef<number | "">(machineId);
+
+  useEffect(() => {
+    machineRef.current = machineId;
+  }, [machineId]);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [msgs, busy]);
+
+  async function send(text: string) {
+    const q = text.trim();
+    if (!q || busy) return;
+    const mid = machineRef.current === "" ? undefined : machineRef.current;
+    setInput("");
+    setMsgs((m) => [...m, { id: nextId.current++, role: "user", text: q }]);
+    setBusy(true);
+    try {
+      const answer = await api.chat(q, mid);
+      setMsgs((m) => [...m, { id: nextId.current++, role: "assistant", answer, machineId: mid, question: q }]);
+    } catch (e) {
+      setMsgs((m) => [...m, { id: nextId.current++, role: "error", text: e instanceof Error ? e.message : "Something went wrong. Try again." }]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleMic() {
+    setMicError(null);
+    if (rec === "recording") {
+      recorder.current?.stop();
+      return;
+    }
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setMicError("Voice input is not supported in this browser. Type your question instead.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mr = new MediaRecorder(stream);
+      chunks.current = [];
+      mr.ondataavailable = (e) => e.data.size && chunks.current.push(e.data);
+      mr.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        setRec("transcribing");
+        try {
+          const blob = new Blob(chunks.current, { type: mr.mimeType || "audio/webm" });
+          const ext = blob.type.includes("mp4") ? "m4a" : blob.type.includes("ogg") ? "ogg" : "webm";
+          const r = await api.voice(blob, `voice.${ext}`);
+          setInput(r.text);
+          setRec("idle");
+          await send(r.text);
+        } catch (e) {
+          setMicError(e instanceof Error ? e.message : "Could not transcribe that. Try again or type.");
+          setRec("idle");
+        }
+      };
+      recorder.current = mr;
+      mr.start();
+      setRec("recording");
+    } catch {
+      setMicError("Microphone blocked. Allow microphone access in your browser, or type your question.");
+      setRec("idle");
+    }
+  }
+
+  const sorted = [...machines].sort((a, b) => a.machine_id - b.machine_id);
+
+  return (
+    <div className="card !rounded-[20px] flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <label htmlFor="machine-sel" className="text-sm font-medium">
+          Machine
+        </label>
+        <select
+          id="machine-sel"
+          className="field !h-10 !w-auto min-w-[200px] text-sm"
+          value={machineId}
+          onChange={(e) => setMachineId(e.target.value === "" ? "" : Number(e.target.value))}
+        >
+          <option value="">No machine selected</option>
+          {sorted.map((m) => (
+            <option key={m.machine_id} value={m.machine_id}>
+              {machineLabel(m.machine_id)}
+              {m.status !== "green" ? (m.status === "red" ? " (Risk)" : " (Watch)") : ""}
+            </option>
+          ))}
+          {typeof machineId === "number" && !sorted.some((m) => m.machine_id === machineId) && (
+            <option value={machineId}>{machineLabel(machineId)}</option>
+          )}
+        </select>
+      </div>
+
+      <div className="flex min-h-[260px] flex-col gap-3" role="log" aria-live="polite" aria-label="Conversation">
+        {msgs.length === 0 && (
+          <div className="flex flex-1 flex-col items-start justify-center gap-3 py-6">
+            <p className="text-lg font-medium tracking-tight">Describe the problem in Urdu, Roman Urdu or English.</p>
+            <p className="text-sm text-muted">You can type or use the microphone. Try one of these.</p>
+            <div className="flex flex-wrap gap-2">
+              {EXAMPLES.map((ex) => (
+                <button
+                  key={ex}
+                  type="button"
+                  onClick={() => send(ex)}
+                  lang={/[؀-ۿ]/.test(ex) ? "ur" : undefined}
+                  className={cn("chip h-auto cursor-pointer px-3.5 py-2 text-left text-[13px] hover:border-[#c9cac4]", /[؀-ۿ]/.test(ex) && "urdu")}
+                >
+                  {ex}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {msgs.map((m) =>
+          m.role === "user" ? (
+            <div
+              key={m.id}
+              dir="auto"
+              className={cn("rise max-w-[85%] self-end rounded-2xl bg-ink px-4 py-2.5 text-[15px] text-white", /[؀-ۿ]/.test(m.text) && "urdu !leading-[2]")}
+            >
+              {m.text}
+            </div>
+          ) : m.role === "assistant" ? (
+            <AnswerCard key={m.id} msg={m} />
+          ) : (
+            <p key={m.id} role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-risk-ink">
+              {m.text}
+            </p>
+          ),
+        )}
+        {busy && (
+          <div className="flex items-center gap-1.5 text-sm text-muted" role="status">
+            <span className="pulse-dot h-2 w-2 rounded-full bg-ink" aria-hidden="true" />
+            Vigil is checking the manual and repair history...
+          </div>
+        )}
+        <div ref={endRef} />
+      </div>
+
+      {micError && (
+        <p role="alert" className="text-sm text-risk-ink">
+          {micError}
+        </p>
+      )}
+
+      <form
+        className="flex gap-2.5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send(input);
+        }}
+      >
+        <label htmlFor="ask-input" className="sr-only">
+          Ask Vigil
+        </label>
+        <input
+          id="ask-input"
+          dir="auto"
+          className="field flex-1"
+          placeholder={rec === "recording" ? "Listening..." : rec === "transcribing" ? "Transcribing..." : "Apna masla likhein ya bolein..."}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          autoComplete="off"
+        />
+        <button
+          type="button"
+          onClick={toggleMic}
+          disabled={rec === "transcribing" || busy}
+          aria-pressed={rec === "recording"}
+          aria-label={rec === "recording" ? "Stop recording" : "Record a voice question"}
+          className={cn("btn !w-11 !px-0", rec === "recording" ? "!border-risk !bg-red-50 text-risk-ink" : "btn-primary")}
+        >
+          {rec === "recording" ? <Square size={16} aria-hidden="true" /> : <Mic size={18} aria-hidden="true" />}
+        </button>
+        <button type="submit" disabled={busy || !input.trim()} aria-label="Send" className="btn !w-11 !px-0">
+          <Send size={16} aria-hidden="true" />
+        </button>
+      </form>
+    </div>
+  );
+}

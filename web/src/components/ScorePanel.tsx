@@ -1,0 +1,178 @@
+"use client";
+
+import { useState } from "react";
+import { FlaskConical, Plus } from "lucide-react";
+import { api } from "@/lib/api";
+import { parseSensorCsv } from "@/lib/csv";
+import { machineLabel } from "@/lib/format";
+import { useVigil } from "@/lib/store";
+import type { Machine } from "@/lib/types";
+import { StatusBadge } from "./ui";
+
+const EXAMPLE = `datetime,machineID,volt,rotate,pressure,vibration
+2016-01-01 00:00:00,12,171.2,402.5,101.3,56.8
+2016-01-01 00:00:00,13,168.4,451.0,99.1,39.6`;
+
+export function ScorePanel() {
+  const { applyScored, refresh } = useVigil();
+  const [text, setText] = useState("");
+  const [errors, setErrors] = useState<string[]>([]);
+  const [result, setResult] = useState<Machine[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [row, setRow] = useState({ machineID: "", volt: "", rotate: "", pressure: "", vibration: "" });
+
+  function addRow() {
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const dt = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:00:00`;
+    const line = [dt, row.machineID, row.volt, row.rotate, row.pressure, row.vibration].join(",");
+    const check = parseSensorCsv(line);
+    if (check.errors.length) {
+      setErrors(check.errors.map((e) => e.replace("Line 1: ", "")));
+      return;
+    }
+    setText((t) => (t.trim() ? t.replace(/\s+$/, "") + "\n" + line : line));
+    setErrors([]);
+    setRow({ machineID: "", volt: "", rotate: "", pressure: "", vibration: "" });
+  }
+
+  async function submit() {
+    const parsed = parseSensorCsv(text);
+    setErrors(parsed.errors);
+    setResult(null);
+    if (parsed.errors.length || parsed.rows.length === 0) return;
+    setBusy(true);
+    try {
+      const res = await api.score(parsed.rows);
+      setResult(res.machines);
+      applyScored(res.machines);
+      void refresh();
+    } catch (e) {
+      setErrors([e instanceof Error ? e.message : "Scoring failed. Check the rows and try again."]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const fields: Array<[keyof typeof row, string, string]> = [
+    ["machineID", "Machine ID", "12"],
+    ["volt", "Volt", "171.2"],
+    ["rotate", "Rotate", "402.5"],
+    ["pressure", "Pressure", "101.3"],
+    ["vibration", "Vibration", "56.8"],
+  ];
+
+  return (
+    <section aria-labelledby="score-title" className="card !rounded-[20px]">
+      <div className="mb-1 flex items-center gap-2">
+        <FlaskConical size={20} aria-hidden="true" />
+        <h2 id="score-title" className="text-xl font-semibold tracking-[-0.02em]">
+          Test with new sensor rows
+        </h2>
+      </div>
+      <p className="mb-4 max-w-2xl text-sm text-muted">
+        Paste CSV rows or add one reading, and Vigil scores them right away. The machine grid updates with the result.
+      </p>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <div className="flex flex-col gap-3">
+          <label htmlFor="csv" className="text-sm font-medium">
+            CSV rows <span className="font-normal text-muted">(datetime, machineID, volt, rotate, pressure, vibration)</span>
+          </label>
+          <textarea
+            id="csv"
+            rows={6}
+            spellCheck={false}
+            className="field font-mono text-[13px]"
+            placeholder={EXAMPLE}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            aria-describedby="csv-errors"
+          />
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn-primary" onClick={submit} disabled={busy}>
+              {busy ? "Scoring..." : "Score rows"}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setText(EXAMPLE);
+                setErrors([]);
+              }}
+            >
+              Use example
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setText("");
+                setErrors([]);
+                setResult(null);
+              }}
+            >
+              Clear
+            </button>
+          </div>
+          <div id="csv-errors" aria-live="polite">
+            {errors.length > 0 && (
+              <ul className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-risk-ink">
+                {errors.map((e, i) => (
+                  <li key={i}>{e}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-3">
+          <p className="text-sm font-medium">Or add one row</p>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+            {fields.map(([k, label, ph]) => (
+              <div key={k}>
+                <label htmlFor={`f-${k}`} className="mb-1 block text-xs text-muted">
+                  {label}
+                </label>
+                <input
+                  id={`f-${k}`}
+                  inputMode="decimal"
+                  className="field !h-10 font-mono text-sm"
+                  placeholder={ph}
+                  value={row[k]}
+                  onChange={(e) => setRow({ ...row, [k]: e.target.value })}
+                />
+              </div>
+            ))}
+          </div>
+          <div>
+            <button type="button" className="btn btn-sm" onClick={addRow}>
+              <Plus size={14} aria-hidden="true" />
+              Add row to the list
+            </button>
+            <span className="ml-3 text-xs text-muted">Uses the current hour as the time.</span>
+          </div>
+
+          <div aria-live="polite">
+            {result && (
+              <div className="rise rounded-xl border border-line bg-surface p-3">
+                <p className="mb-2 text-sm font-medium">
+                  Scored {result.length} {result.length === 1 ? "machine" : "machines"}
+                </p>
+                <ul className="flex flex-col gap-2">
+                  {result.map((m) => (
+                    <li key={m.machine_id} className="flex flex-wrap items-center gap-2 text-sm">
+                      <span className="font-mono">{machineLabel(m.machine_id)}</span>
+                      <StatusBadge status={m.status} prob={m.failure_prob} size="sm" />
+                      <span className="text-muted">{m.reasons[0]?.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
