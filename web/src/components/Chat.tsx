@@ -34,10 +34,11 @@ type SpeechRecLike = {
   stop: () => void;
 };
 
-function AnswerCard({ msg }: { msg: Extract<Msg, { role: "assistant" }> }) {
+function AnswerCard({ msg, selectedMachineId }: { msg: Extract<Msg, { role: "assistant" }>; selectedMachineId?: number }) {
   const { addWorkOrder } = useVigil();
   const a = msg.answer;
   const rtl = a.language === "ur";
+  const targetMachineId = msg.machineId ?? selectedMachineId;
   const [cite, setCite] = useState(0);
   const [citeOpen, setCiteOpen] = useState(false);
   const [wo, setWo] = useState<WorkOrder | null>(null);
@@ -45,11 +46,11 @@ function AnswerCard({ msg }: { msg: Extract<Msg, { role: "assistant" }> }) {
   const [err, setErr] = useState<string | null>(null);
 
   async function create() {
-    if (!msg.machineId) return;
+    if (!targetMachineId) return;
     setBusy(true);
     setErr(null);
     try {
-      const w = await api.createWorkOrder(msg.machineId, msg.question);
+      const w = await api.createWorkOrder(targetMachineId, msg.question);
       addWorkOrder(w);
       setWo(w);
     } catch (e) {
@@ -131,12 +132,12 @@ function AnswerCard({ msg }: { msg: Extract<Msg, { role: "assistant" }> }) {
 
       <div className="flex flex-wrap items-center gap-2">
         {a.suggested_work_order && !wo && (
-          <button type="button" className="btn btn-primary btn-sm" onClick={create} disabled={busy || !msg.machineId}>
+          <button type="button" className="btn btn-primary btn-sm" onClick={create} disabled={busy || !targetMachineId}>
             <Wrench size={14} aria-hidden="true" />
             {busy ? "Creating..." : "Create work order"}
           </button>
         )}
-        {a.suggested_work_order && !msg.machineId && !wo && <span className="text-xs text-muted">Pick a machine above to create one.</span>}
+        {a.suggested_work_order && !targetMachineId && !wo && <span className="text-xs text-muted">Pick a machine above to create one.</span>}
         <span className="chip ml-auto text-muted">
           {LANG_LABEL[a.language]} · answered by {a.provider}
         </span>
@@ -465,7 +466,7 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
               {m.text}
             </div>
           ) : m.role === "assistant" ? (
-            <AnswerCard key={m.id} msg={m} />
+            <AnswerCard key={m.id} msg={m} selectedMachineId={machineId === "" ? undefined : machineId} />
           ) : (
             <p key={m.id} role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-risk-ink">
               {m.text}

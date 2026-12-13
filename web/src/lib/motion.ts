@@ -17,26 +17,30 @@ export function usePrefersReducedMotion(): boolean {
 }
 
 /** True once the element has entered the viewport (stays true). */
-export function useInView(ref: RefObject<Element | null>, margin = "0px 0px -8% 0px"): boolean {
+export function useInView(ref: RefObject<Element | null>, margin = "0px"): boolean {
   const [seen, setSeen] = useState(false);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    const fallback = setTimeout(() => setSeen(true), 600);
     if (typeof IntersectionObserver === "undefined") {
-      const t = setTimeout(() => setSeen(true), 0);
-      return () => clearTimeout(t);
+      return () => clearTimeout(fallback);
     }
     const io = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {
           setSeen(true);
+          clearTimeout(fallback);
           io.disconnect();
         }
       },
-      { rootMargin: margin, threshold: 0.05 },
+      { rootMargin: margin, threshold: 0.01 },
     );
     io.observe(el);
-    return () => io.disconnect();
+    return () => {
+      clearTimeout(fallback);
+      io.disconnect();
+    };
   }, [ref, margin]);
   return seen;
 }

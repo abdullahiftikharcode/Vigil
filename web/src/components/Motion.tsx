@@ -31,7 +31,7 @@ export function Reveal({
 /** Height auto open/close using the grid-rows trick. */
 export function Collapse({ open, children }: { open: boolean; children: ReactNode }) {
   return (
-    <div className="collapse" data-open={open}>
+    <div className="accordion" data-open={open}>
       <div className="min-h-0 overflow-hidden" inert={!open}>
         {children}
       </div>
