@@ -1,5 +1,6 @@
 "use client";
 
+import { Reveal } from "@/components/Motion";
 import { Empty, SectionTitle } from "@/components/ui";
 import { ScorePanel } from "@/components/ScorePanel";
 import { useVigil } from "@/lib/store";
@@ -35,17 +36,19 @@ export default function ModelPage() {
                   ["F1", ready.f1, "Balance of precision and recall"],
                   ["ROC-AUC", ready.roc_auc, "Ranking quality, 1.0 is perfect"],
                 ] as const
-              ).map(([k, v, note]) => (
-                <div key={k} className="card !py-4">
+              ).map(([k, v, note], i) => (
+                <Reveal key={k} delay={i * 70} className="h-full">
+                <div className="card card-hover h-full !py-4">
                   <div className="text-sm text-muted">{k}</div>
                   <div className="font-mono text-[34px] font-medium leading-tight tracking-tight">{v.toFixed(2)}</div>
                   <div className="text-xs text-muted">{note}</div>
                 </div>
+                </Reveal>
               ))}
             </div>
 
             <div className="grid gap-5 lg:grid-cols-2">
-              <section className="card" aria-labelledby="cm">
+              <Reveal><section className="card h-full" aria-labelledby="cm">
                 <h2 id="cm" className="mb-3 text-lg font-semibold tracking-tight">
                   Confusion matrix
                 </h2>
@@ -81,9 +84,9 @@ export default function ModelPage() {
                     ))}
                   </tbody>
                 </table>
-              </section>
+              </section></Reveal>
 
-              <section className="card" aria-labelledby="pcomp">
+              <Reveal delay={70}><section className="card h-full" aria-labelledby="pcomp">
                 <h2 id="pcomp" className="mb-3 text-lg font-semibold tracking-tight">
                   By component
                 </h2>
@@ -111,12 +114,14 @@ export default function ModelPage() {
                     </tbody>
                   </table>
                 </div>
-              </section>
+              </section></Reveal>
             </div>
           </div>
         )}
       </div>
-      <ScorePanel />
+      <Reveal>
+        <ScorePanel />
+      </Reveal>
     </div>
   );
 }

@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { useState } from "react";
 import { BellRing, ChevronDown } from "lucide-react";
+import { Collapse, Reveal } from "@/components/Motion";
 import { Empty, PriorityBadge, SectionTitle } from "@/components/ui";
 import { cn, fmtDate, machineLabel } from "@/lib/format";
 import { useVigil } from "@/lib/store";
 import type { WorkOrder } from "@/lib/types";
 
 function Cites({ wo }: { wo: WorkOrder }) {
-  const [open, setOpen] = useState<number | null>(null);
+  const [cite, setCite] = useState(0);
+  const [open, setOpen] = useState(false);
   if (!wo.citations.length) return null;
   return (
     <div>
@@ -19,17 +21,23 @@ function Cites({ wo }: { wo: WorkOrder }) {
             key={i}
             type="button"
             className="chip cursor-pointer bg-pill"
-            aria-expanded={open === i}
-            onClick={() => setOpen(open === i ? null : i)}
+            aria-expanded={open && cite === i}
+            onClick={() => {
+              if (open && cite === i) setOpen(false);
+              else {
+                setCite(i);
+                setOpen(true);
+              }
+            }}
           >
             Manual p. {c.page}
-            <ChevronDown size={12} aria-hidden="true" className={cn("transition-transform duration-200", open === i && "rotate-180")} />
+            <ChevronDown size={12} aria-hidden="true" className={cn("transition-transform duration-200", open && cite === i && "rotate-180")} />
           </button>
         ))}
       </div>
-      {open !== null && wo.citations[open] && (
-        <p className="rise mt-2 rounded-xl border-l-2 border-ink bg-surface px-3 py-2 text-sm">{wo.citations[open].snippet}</p>
-      )}
+      <Collapse open={open}>
+        <p className="mt-2 rounded-xl border-l-2 border-ink bg-surface px-3 py-2 text-sm">{wo.citations[cite].snippet}</p>
+      </Collapse>
     </div>
   );
 }
@@ -49,8 +57,9 @@ export default function WorkOrdersPage() {
         <Empty title="No work orders yet">Open a machine at risk and choose Create work order, or ask Vigil about a fault.</Empty>
       ) : (
         <ul className="grid gap-4 md:grid-cols-2">
-          {workOrders.map((wo) => (
-            <li key={wo.id} className="card flex flex-col gap-3">
+          {workOrders.map((wo, i) => (
+            <Reveal as="li" key={wo.id} delay={(i % 6) * 70}>
+            <div className="card card-hover flex h-full flex-col gap-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-mono text-xl font-medium">{wo.id}</h2>
                 <div className="flex items-center gap-2">
@@ -80,7 +89,8 @@ export default function WorkOrdersPage() {
                 </span>
                 <span className="font-mono text-xs text-muted">{fmtDate(wo.created_at)}</span>
               </div>
-            </li>
+            </div>
+            </Reveal>
           ))}
         </ul>
       )}

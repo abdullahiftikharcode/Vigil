@@ -1,3 +1,4 @@
+import { Reveal } from "./Motion";
 import { STATUS_INFO, cn, pct } from "@/lib/format";
 import type { Status } from "@/lib/types";
 
@@ -27,10 +28,10 @@ export function StatusBadge({ status, prob, size = "md" }: { status: Status; pro
 
 export function SectionTitle({ children, sub }: { children: React.ReactNode; sub?: React.ReactNode }) {
   return (
-    <div className="mb-5">
+    <Reveal className="mb-5">
       <h1 className="text-[32px] font-medium leading-tight tracking-[-0.03em] sm:text-[36px]">{children}</h1>
       {sub && <p className="mt-1 max-w-2xl text-muted">{sub}</p>}
-    </div>
+    </Reveal>
   );
 }
 

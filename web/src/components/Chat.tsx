@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, ChevronDown, Mic, Send, Square, Wrench } from "lucide-react";
+import { Collapse } from "./Motion";
 import { api } from "@/lib/api";
 import { cn, fmtDate, machineLabel } from "@/lib/format";
 import { useVigil } from "@/lib/store";
@@ -25,7 +26,8 @@ function AnswerCard({ msg }: { msg: Extract<Msg, { role: "assistant" }> }) {
   const { addWorkOrder } = useVigil();
   const a = msg.answer;
   const rtl = a.language === "ur";
-  const [openCite, setOpenCite] = useState<number | null>(null);
+  const [cite, setCite] = useState(0);
+  const [citeOpen, setCiteOpen] = useState(false);
   const [wo, setWo] = useState<WorkOrder | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -73,26 +75,32 @@ function AnswerCard({ msg }: { msg: Extract<Msg, { role: "assistant" }> }) {
               <button
                 key={i}
                 type="button"
-                className="chip cursor-pointer bg-pill hover:brightness-95"
-                aria-expanded={openCite === i}
-                aria-controls={`cite-${msg.id}-${i}`}
-                onClick={() => setOpenCite(openCite === i ? null : i)}
+                className="chip cursor-pointer bg-pill hover:border-[#9dbfef]"
+                aria-expanded={citeOpen && cite === i}
+                aria-controls={`cite-${msg.id}`}
+                onClick={() => {
+                  if (citeOpen && cite === i) setCiteOpen(false);
+                  else {
+                    setCite(i);
+                    setCiteOpen(true);
+                  }
+                }}
                 title={c.snippet}
               >
                 Manual p. {c.page}
-                <ChevronDown size={12} aria-hidden="true" className={cn("transition-transform duration-200", openCite === i && "rotate-180")} />
+                <ChevronDown size={12} aria-hidden="true" className={cn("transition-transform duration-200", citeOpen && cite === i && "rotate-180")} />
               </button>
             ))}
           </div>
-          {openCite !== null && a.citations[openCite] && (
-            <blockquote id={`cite-${msg.id}-${openCite}`} className="rise mt-2 rounded-xl border-l-2 border-ink bg-white px-3 py-2 text-sm">
+          <Collapse open={citeOpen}>
+            <blockquote id={`cite-${msg.id}`} className="mt-2 rounded-xl border-l-2 border-ink bg-white px-3 py-2 text-sm">
               <span className="text-xs text-muted">
-                {a.citations[openCite].source}, page {a.citations[openCite].page}
+                {a.citations[cite].source}, page {a.citations[cite].page}
               </span>
               <br />
-              {a.citations[openCite].snippet}
+              {a.citations[cite].snippet}
             </blockquote>
-          )}
+          </Collapse>
         </div>
       )}
 
@@ -282,9 +290,13 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
           ),
         )}
         {busy && (
-          <div className="flex items-center gap-1.5 text-sm text-muted" role="status">
-            <span className="pulse-dot h-2 w-2 rounded-full bg-ink" aria-hidden="true" />
-            Vigil is checking the manual and repair history...
+          <div className="rise self-start" role="status">
+            <span className="typing" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+            <span className="sr-only">Vigil is checking the manual and repair history</span>
           </div>
         )}
         <div ref={endRef} />

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { Database } from "lucide-react";
 import { LogoMark } from "./ui";
@@ -16,6 +17,34 @@ const LINKS = [
 export function Nav() {
   const path = usePathname();
   const demo = useDemo();
+  const list = useRef<HTMLUListElement>(null);
+  const bar = useRef<HTMLSpanElement>(null);
+  const isActive = (href: string) => (href === "/" ? path === "/" || path.startsWith("/machines") : path.startsWith(href));
+
+  // Slide the underline to the active link (transform only, set imperatively).
+  useEffect(() => {
+    const place = (animate: boolean) => {
+      const ul = list.current;
+      const b = bar.current;
+      if (!ul || !b) return;
+      const idx = LINKS.findIndex((l) => isActive(l.href));
+      const a = idx >= 0 ? (ul.children[idx].firstElementChild as HTMLElement) : null;
+      b.style.transition = animate ? "" : "none";
+      if (!a) {
+        b.style.opacity = "0";
+        return;
+      }
+      b.style.opacity = "1";
+      b.style.transform = `translateX(${a.offsetLeft + (a.parentElement as HTMLElement).offsetLeft}px) scaleX(${a.offsetWidth})`;
+    };
+    place(bar.current?.dataset.ready === "1");
+    if (bar.current) bar.current.dataset.ready = "1";
+    const r = () => place(false);
+    window.addEventListener("resize", r);
+    void document.fonts?.ready.then(r);
+    return () => window.removeEventListener("resize", r);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path]);
   return (
     <header className="sticky top-3 z-30 px-3 pt-3 sm:px-6">
       <nav
@@ -26,21 +55,22 @@ export function Nav() {
           <LogoMark />
           vigil
         </Link>
-        <ul className="order-3 flex w-full justify-center gap-6 border-t border-line pt-2 text-sm font-medium sm:order-none sm:w-auto sm:border-0 sm:pt-0 sm:text-[15px]">
+        <ul ref={list} className="relative order-3 flex w-full justify-center gap-6 border-t border-line pt-2 text-sm font-medium sm:order-none sm:w-auto sm:border-0 sm:pt-0 sm:text-[15px]">
           {LINKS.map((l) => {
-            const active = l.href === "/" ? path === "/" : path.startsWith(l.href);
+            const active = isActive(l.href);
             return (
               <li key={l.href}>
                 <Link
                   href={l.href}
                   aria-current={active ? "page" : undefined}
-                  className={cn("rounded-md px-1 py-1", active ? "text-ink underline decoration-2 underline-offset-8" : "text-muted hover:text-ink")}
+                  className={cn("block rounded-md px-1 py-1 transition-colors duration-200", active ? "text-ink" : "text-muted hover:text-ink")}
                 >
                   {l.label}
                 </Link>
               </li>
             );
           })}
+          <span ref={bar} aria-hidden="true" className="nav-bar" />
         </ul>
         <div className="flex items-center gap-2">
           {demo && (

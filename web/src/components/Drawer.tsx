@@ -1,18 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ExternalLink, X } from "lucide-react";
 import { MachineDetail } from "./MachineDetail";
 
 export function MachineDrawer({ machineId, onClose }: { machineId: number; onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const [closing, setClosing] = useState(false);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
+  const requestClose = useCallback(() => {
+    setClosing(true);
+    setTimeout(() => onCloseRef.current(), 220);
+  }, []);
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") requestClose();
     };
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
@@ -21,23 +31,23 @@ export function MachineDrawer({ machineId, onClose }: { machineId: number; onClo
       document.body.style.overflow = "";
       opener?.focus?.();
     };
-  }, [onClose]);
+  }, [requestClose]);
 
   return (
     <div className="fixed inset-0 z-40">
-      <button type="button" aria-label="Close machine panel" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-[rgba(31,32,28,0.32)]" />
+      <button type="button" aria-label="Close machine panel" tabIndex={-1} onClick={requestClose} className={`absolute inset-0 bg-[rgba(31,32,28,0.32)] ${closing ? "backdrop-out" : "backdrop-in"}`} />
       <aside
         role="dialog"
         aria-modal="true"
         aria-labelledby="drawer-title"
-        className="slide-in absolute right-0 top-0 flex h-full w-full max-w-[560px] flex-col bg-white shadow-[-12px_0_40px_-16px_rgba(31,32,28,0.3)]"
+        className={`${closing ? "drawer-out" : "drawer-in"} absolute right-0 top-0 flex h-full w-full max-w-[560px] flex-col bg-white shadow-[-12px_0_40px_-16px_rgba(31,32,28,0.3)]`}
       >
         <div className="flex items-center justify-between gap-2 border-b border-line px-5 py-3">
           <Link href={`/machines/${machineId}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-ink">
             <ExternalLink size={14} aria-hidden="true" />
             Open full page
           </Link>
-          <button ref={closeRef} type="button" aria-label="Close machine panel" onClick={onClose} className="btn btn-sm w-9 !px-0">
+          <button ref={closeRef} type="button" aria-label="Close machine panel" onClick={requestClose} className="btn btn-sm w-9 !px-0">
             <X size={18} aria-hidden="true" />
           </button>
         </div>

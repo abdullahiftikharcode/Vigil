@@ -1,57 +1,80 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { RefreshCw, Search, TrendingUp } from "lucide-react";
-import { STATUS_INFO, cn, fmtDate, machineLabel, numberWord, pct } from "@/lib/format";
+import { useMemo, useRef, useState } from "react";
+import { RefreshCw, Search } from "lucide-react";
+import { STATUS_INFO, cn, fmtDate, machineLabel, pct } from "@/lib/format";
+import { useInView } from "@/lib/motion";
 import { useVigil } from "@/lib/store";
 import type { Machine, Status } from "@/lib/types";
 import { MachineDrawer } from "./Drawer";
 import { ScorePanel } from "./ScorePanel";
+import { CountUp, Marquee, Reveal } from "./Motion";
+import { StatusPill } from "./StatusPill";
 import { Empty } from "./ui";
 
-function Hero({ total, red }: { total: number; red: number }) {
-  const pill = red === 0 ? "None" : numberWord(red);
+function Hero({ total, counts }: { total: number; counts: { red: number; yellow: number; green: number } }) {
   return (
     <header className="flex flex-col items-center gap-4 pb-2 pt-8 text-center sm:pt-12">
-      <span className="rounded-[10px] border border-line bg-white px-3 py-1.5 text-[13px] font-medium">Factory floor · live view</span>
-      <h1 className="text-[40px] font-medium leading-[1.05] tracking-[-0.04em] sm:text-[64px]">
-        {total || "Your"} machines watched.
-        <br />
-        <span className="inline-flex items-center gap-2 rounded-[18px] bg-pill px-3 pb-1 pr-4 sm:gap-3 sm:px-3">
-          <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#7FB2FF] sm:h-12 sm:w-12" aria-hidden="true">
-            <TrendingUp className="h-5 w-5 text-white sm:h-7 sm:w-7" strokeWidth={2.6} />
-          </span>
-          {pill}
-        </span>{" "}
-        {red === 1 ? "needs" : "need"} you today.
-      </h1>
-      <p className="max-w-[640px] text-base text-muted sm:text-lg">
-        Vigil predicts failures 24 hours ahead, answers in Urdu or English, and writes the work order for you.
-      </p>
+      <Reveal>
+        <span className="rounded-[10px] border border-line bg-white px-3 py-1.5 text-[13px] font-medium">Factory floor · live view</span>
+      </Reveal>
+      <Reveal delay={70}>
+        <StatusPill counts={counts} total={total} />
+      </Reveal>
+      <Reveal delay={140}>
+        <p className="max-w-[640px] text-base text-muted sm:text-lg">
+          Vigil predicts failures 24 hours ahead, answers in Urdu or English, and writes the work order for you.
+        </p>
+      </Reveal>
     </header>
   );
 }
 
-function Stat({ label, value, note, tone, text }: { label: string; value: string; note: string; tone?: string; text?: boolean }) {
+function Stat({
+  label,
+  value,
+  note,
+  tone,
+  text,
+  ready,
+  delay,
+}: {
+  label: string;
+  value: string | number;
+  note: string;
+  tone?: string;
+  text?: boolean;
+  ready: boolean;
+  delay: number;
+}) {
   return (
-    <div className="card !px-5 !py-4">
-      <div className="text-sm text-muted">{label}</div>
-      <div
-        className={cn(
-          "flex items-center font-medium tracking-[-0.04em]",
-          text ? "h-[56px] text-lg text-muted sm:h-[60px]" : "h-[56px] text-[36px] leading-tight sm:h-[60px] sm:text-[40px]",
-          tone,
-        )}
-      >
-        {value}
+    <Reveal delay={delay} className="h-full">
+      <div className="card card-hover h-full !px-5 !py-4">
+        <div className="text-sm text-muted">{label}</div>
+        <div
+          className={cn(
+            "flex items-center font-medium tracking-[-0.04em]",
+            text ? "h-[56px] text-lg text-muted sm:h-[60px]" : "h-[56px] text-[36px] leading-tight sm:h-[60px] sm:text-[40px]",
+            tone,
+          )}
+        >
+          {typeof value === "number" ? <CountUp value={value} ready={ready} /> : value}
+        </div>
+        <div className="text-xs text-muted">{note}</div>
       </div>
-      <div className="text-xs text-muted">{note}</div>
-    </div>
+    </Reveal>
   );
 }
 
 function Tile({ m, onOpen }: { m: Machine; onOpen: () => void }) {
   const s = STATUS_INFO[m.status];
+  // A status change plays one small scale tick; colors cross-fade through transitions.
+  const [prev, setPrev] = useState(m.status);
+  const [ticks, setTicks] = useState(0);
+  if (prev !== m.status) {
+    setPrev(m.status);
+    setTicks((t) => t + 1);
+  }
   const skin =
     m.status === "red"
       ? "border-red-300 bg-red-50"
@@ -64,12 +87,13 @@ function Tile({ m, onOpen }: { m: Machine; onOpen: () => void }) {
       onClick={onOpen}
       aria-label={`Machine ${m.machine_id}, ${s.label}, ${pct(m.failure_prob)} failure chance. Open details`}
       className={cn(
-        "flex flex-col gap-0.5 rounded-xl border px-2.5 py-2 text-left transition-transform duration-200 ease-[var(--ease)] hover:-translate-y-0.5 active:scale-[0.97]",
+        "flex w-full flex-col gap-0.5 rounded-xl border px-2.5 py-2 text-left transition-[transform,background-color,border-color,box-shadow] duration-[250ms] ease-[var(--ease-std)] hover:-translate-y-px hover:border-[#c9cac4] hover:shadow-[0_6px_14px_-8px_rgba(31,32,28,0.25)] active:scale-[0.97]",
         skin,
+        ticks > 0 && (ticks % 2 ? "tick-a" : "tick-b"),
       )}
     >
       <span className="font-mono text-xs">{machineLabel(m.machine_id)}</span>
-      <span className={cn("text-xs font-semibold", s.cls)}>
+      <span className={cn("text-xs font-semibold transition-colors duration-[400ms]", s.cls)}>
         <span aria-hidden="true">{s.mark}</span> {s.label}
       </span>
     </button>
@@ -84,6 +108,9 @@ export function Dashboard() {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const gridSeen = useInView(gridRef);
+  const ready = machines.length > 0;
 
   const counts = useMemo(() => {
     const c = { green: 0, yellow: 0, red: 0 };
@@ -117,16 +144,22 @@ export function Dashboard() {
 
   return (
     <div className="flex flex-col gap-8">
-      <Hero total={machines.length} red={counts.red} />
+      <div className="-mb-2 flex flex-col gap-8">
+        <Hero total={machines.length} counts={counts} />
+        <Reveal delay={200}>
+          <Marquee />
+        </Reveal>
+      </div>
 
       <section aria-label="Summary" className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <Stat label="Machines at risk" value={String(counts.red + counts.yellow)} note={`${counts.red} risk, ${counts.yellow} watch`} />
-        <Stat label="Predicted failures, next 24h" value={String(counts.red)} note="Machines in the risk band" tone={counts.red ? "text-risk-ink" : undefined} />
-        <Stat label="Open work orders" value={String(openWo)} note={`${workOrders.length} in total`} />
-        <Stat label="Model F1" value={f1 ?? "Not trained yet"} text={!f1} note={f1 ? "From the held-out test months" : "Appears when the model is merged"} />
+        <Stat ready={ready} delay={0} label="Machines at risk" value={counts.red + counts.yellow} note={`${counts.red} risk, ${counts.yellow} watch`} />
+        <Stat ready={ready} delay={70} label="Predicted failures, next 24h" value={counts.red} note="Machines in the risk band" tone={counts.red ? "text-risk-ink" : undefined} />
+        <Stat ready={ready} delay={140} label="Open work orders" value={openWo} note={`${workOrders.length} in total`} />
+        <Stat ready={ready} delay={210} label="Model F1" value={f1 ?? "Not trained yet"} text={!f1} note={f1 ? "From the held-out test months" : "Appears when the model is merged"} />
       </section>
 
-      <section aria-labelledby="grid-title" className="card !rounded-[20px]">
+      <Reveal>
+      <section aria-labelledby="grid-title" className="card card-hover !rounded-[20px]">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 id="grid-title" className="text-xl font-semibold tracking-[-0.02em]">
@@ -158,7 +191,7 @@ export function Dashboard() {
                 aria-pressed={filter === c.id}
                 onClick={() => setFilter(c.id)}
                 className={cn(
-                  "chip h-9 cursor-pointer px-3.5 text-[13px] transition-transform duration-200 ease-[var(--ease)] active:scale-[0.97]",
+                  "chip h-9 cursor-pointer px-3.5 text-[13px] active:scale-[0.97]",
                   filter === c.id ? "!border-ink bg-ink text-white" : "hover:border-[#c9cac4]",
                 )}
               >
@@ -188,26 +221,31 @@ export function Dashboard() {
             {error}
           </p>
         )}
+        <div ref={gridRef}>
         {loading && machines.length === 0 ? (
           <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10" aria-busy="true">
             {Array.from({ length: 20 }).map((_, i) => (
-              <div key={i} className="h-[52px] animate-pulse rounded-xl bg-surface" />
+              <div key={i} className="h-[52px] rounded-xl bg-surface" />
             ))}
           </div>
         ) : shown.length === 0 ? (
           <Empty title="No machines match">Try another filter or machine ID.</Empty>
         ) : (
-          <ul className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10">
-            {shown.map((m) => (
-              <li key={m.machine_id} className="contents">
+          <ul className={cn("tiles grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10", gridSeen && "seen")}>
+            {shown.map((m, i) => (
+              <li key={m.machine_id} style={{ "--d": `${Math.floor(i / 10) * 45}ms` } as React.CSSProperties}>
                 <Tile m={m} onOpen={() => setOpen(m.machine_id)} />
               </li>
             ))}
           </ul>
         )}
+        </div>
       </section>
+      </Reveal>
 
-      <ScorePanel />
+      <Reveal>
+        <ScorePanel />
+      </Reveal>
 
       {open !== null && <MachineDrawer machineId={open} onClose={() => setOpen(null)} />}
     </div>
