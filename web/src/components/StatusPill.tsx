@@ -1,15 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { cn, numberWord } from "@/lib/format";
 import { usePrefersReducedMotion } from "@/lib/motion";
 
 type Counts = { red: number; yellow: number; green: number };
 
 const STATES = [
-  { key: "red", label: "at risk", glyph: "■", tile: "#F87171", pill: "#FEE2E2" },
-  { key: "yellow", label: "to watch", glyph: "▲", tile: "#FBBF24", pill: "#FEF3C7" },
-  { key: "green", label: "running fine", glyph: "●", tile: "#34D399", pill: "#D1FAE5" },
+  { key: "red", label: "at risk", icon: "/icons/risk.png", tile: "#F87171", pill: "#FEE2E2" },
+  { key: "yellow", label: "to watch", icon: "/icons/watch.png", tile: "#FBBF24", pill: "#FEF3C7" },
+  { key: "green", label: "running fine", icon: "/icons/ok.png", tile: "#34D399", pill: "#D1FAE5" },
 ] as const;
 
 const word = (n: number) => (n === 0 ? "No" : numberWord(n));
@@ -65,6 +65,7 @@ export function StatusPill({ counts, total }: { counts: Counts; total: number })
   const n = list.length;
   const active = tick % n;
   const cur = list[active];
+  const gid = useId();
 
   useEffect(() => {
     const t = setTimeout(() => setReady(true), 120);
@@ -78,6 +79,7 @@ export function StatusPill({ counts, total }: { counts: Counts; total: number })
   }, [reduced, paused, n]);
 
   const shown = reduced ? 0 : active;
+  const c = reduced ? list[0] : cur;
   const full = `${total} machines watched: ${STATES.map((s) => `${counts[s.key]} ${s.label}`).join(", ")}.`;
 
   return (
@@ -94,15 +96,35 @@ export function StatusPill({ counts, total }: { counts: Counts; total: number })
         <br />
         <span className="inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
           <Slot items={list.map((s) => word(counts[s.key]))} active={shown} ready={ready} />
-          <span className="pillwrap" style={{ background: (reduced ? list[0] : cur).pill }}>
-            <span className="pilltile" style={{ background: (reduced ? list[0] : cur).tile }}>
+          <span className="pillwrap" style={{ "--tile": c.tile, "--blk": c.pill } as React.CSSProperties}>
+            <span className="pilltile">
               {list.map((s, i) => (
-                <span key={s.key} className="pilltile-glyph" style={{ opacity: i === shown ? 1 : 0 }}>
-                  {s.glyph}
-                </span>
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  key={s.key}
+                  src={s.icon}
+                  alt=""
+                  draggable={false}
+                  className="pilltile-icon"
+                  data-on={i === shown ? "1" : "0"}
+                />
               ))}
             </span>
-            <Slot items={list.map((s) => s.label)} active={shown} ready={ready} />
+            <svg className="pillneck" viewBox="0 0 17 56" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <linearGradient id={gid} x1="0" x2="1" y1="0" y2="0">
+                  <stop offset="0" className="pillneck-a" />
+                  <stop offset="1" className="pillneck-b" />
+                </linearGradient>
+              </defs>
+              <path
+                fill={`url(#${gid})`}
+                d="M0 0 C5 0 5.5 7 8.5 7 C11.5 7 12 0 17 0 L17 56 C12 56 11.5 49 8.5 49 C5.5 49 5 56 0 56 Z"
+              />
+            </svg>
+            <span className="pillblock">
+              <Slot items={list.map((s) => s.label)} active={shown} ready={ready} />
+            </span>
           </span>
           <span>today.</span>
         </span>
