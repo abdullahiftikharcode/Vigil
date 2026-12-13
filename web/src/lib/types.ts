@@ -86,3 +86,26 @@ export type Metrics =
     };
 
 export type MetricsReady = Exclude<Metrics, { available: false }>;
+
+export type RuntimeConfig = {
+  threshold_yellow: number;
+  threshold_red: number;
+  spike_red_pct: number;
+  baselines: {
+    volt: number;
+    rotate: number;
+    pressure: number;
+    vibration: number;
+  };
+  roster: string[];
+  telegram_enabled: boolean;
+  telegram_chat_id: string;
+  default_voice_lang: "auto" | "en" | "ur";
+};
+
+export type ConfigResponse = {
+  config: RuntimeConfig;
+  telegram_configured: boolean;
+  default_chat_id_set: boolean;
+  machines?: Machine[];
+};

@@ -16,6 +16,13 @@ _loaded = False
 
 def _roster() -> list[str]:
     try:
+        from . import config as cfg_mod
+        r = cfg_mod.get().get("roster")
+        if isinstance(r, list) and r:
+            return r
+    except Exception:
+        pass
+    try:
         return json.loads((HERE / "roster.json").read_text(encoding="utf-8"))
     except Exception:
         return ["Technician A (Line 1)"]
@@ -79,6 +86,19 @@ def mark_alert(wo: dict, sent: bool) -> None:
     with LOCK:
         wo["alert_sent"] = sent
         _save()
+
+
+def set_status(wo_id: str, status: str) -> dict | None:
+    if status not in ("open", "done"):
+        raise ValueError("status must be 'open' or 'done'")
+    with LOCK:
+        _load()
+        for wo in _orders:
+            if wo["id"] == wo_id:
+                wo["status"] = status
+                _save()
+                return wo
+        return None
 
 
 def reset() -> None:

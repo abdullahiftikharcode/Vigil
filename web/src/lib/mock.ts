@@ -3,12 +3,14 @@ import { guessLanguage } from "./format";
 import type {
   ChatAnswer,
   Citation,
+  ConfigResponse,
   ErrorRow,
   Health,
   HistoryEvent,
   Machine,
   MachinesResponse,
   Metrics,
+  RuntimeConfig,
   SensorRow,
   Status,
   WorkOrder,
@@ -301,4 +303,53 @@ export const mock = {
   voice(): { text: string; language: "ur" | "en" | "roman_ur" } {
     return { text: "motor bohat garam ho rahi hai aur awaaz aa rahi hai", language: "roman_ur" };
   },
+
+  setWorkOrderStatus(id: string, status: "open" | "done"): WorkOrder {
+    const idx = workOrders.findIndex((w) => w.id === id);
+    if (idx < 0) throw new Error(`Unknown work order ${id}`);
+    const updated: WorkOrder = { ...workOrders[idx], status };
+    workOrders = workOrders.map((w) => (w.id === id ? updated : w));
+    return updated;
+  },
+
+  config(): ConfigResponse {
+    return {
+      config: { ...mockCfg, baselines: { ...mockCfg.baselines }, roster: [...mockCfg.roster] },
+      telegram_configured: false,
+      default_chat_id_set: false,
+    };
+  },
+
+  updateConfig(patch: Partial<RuntimeConfig>): ConfigResponse {
+    mockCfg = {
+      ...mockCfg,
+      ...patch,
+      baselines: { ...mockCfg.baselines, ...(patch.baselines ?? {}) },
+      roster: patch.roster ? [...patch.roster] : [...mockCfg.roster],
+    };
+    return { ...this.config(), machines };
+  },
+
+  resetConfig(): ConfigResponse {
+    mockCfg = defaultMockCfg();
+    return { ...this.config(), machines };
+  },
+
+  testAlert(): { ok: boolean; detail: string } {
+    return { ok: false, detail: "Backend offline (demo mode)." };
+  },
 };
+
+function defaultMockCfg(): RuntimeConfig {
+  return {
+    threshold_yellow: 0.3,
+    threshold_red: 0.6,
+    spike_red_pct: 50,
+    baselines: { volt: 170, rotate: 446, pressure: 100, vibration: 40 },
+    roster: [...ROSTER],
+    telegram_enabled: true,
+    telegram_chat_id: "",
+    default_voice_lang: "auto",
+  };
+}
+let mockCfg: RuntimeConfig = defaultMockCfg();

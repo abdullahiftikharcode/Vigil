@@ -13,7 +13,7 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from . import alerts, workorders
+from . import alerts, config as runtime_config, workorders
 from .state import ROOT, State
 
 load_dotenv(ROOT / ".env")
@@ -57,6 +57,25 @@ class ChatBody(BaseModel):
 class WOBody(BaseModel):
     machine_id: int
     problem: Optional[str] = None
+
+
+class WOStatusBody(BaseModel):
+    status: str
+
+
+class ConfigPatchBody(BaseModel):
+    threshold_yellow: Optional[float] = None
+    threshold_red: Optional[float] = None
+    spike_red_pct: Optional[float] = None
+    baselines: Optional[dict[str, float]] = None
+    roster: Optional[list[str]] = None
+    telegram_enabled: Optional[bool] = None
+    telegram_chat_id: Optional[str] = None
+    default_voice_lang: Optional[str] = None
+
+
+class TestAlertBody(BaseModel):
+    chat_id: Optional[str] = None
 
 
 def _agent():
@@ -180,3 +199,51 @@ def list_work_orders():
 def create_work_order(body: WOBody):
     m = _machine_or_404(body.machine_id)
     return build_work_order(m, body.problem)
+
+
+@app.patch("/api/work-orders/{wo_id}")
+def update_work_order(wo_id: str, body: WOStatusBody):
+    try:
+        wo = workorders.set_status(wo_id, body.status)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    if wo is None:
+        raise HTTPException(404, f"Unknown work order {wo_id}")
+    return wo
+
+
+def _config_payload() -> dict:
+    return {
+        "config": runtime_config.get(),
+        "telegram_configured": bool(os.getenv("TELEGRAM_BOT_TOKEN")),
+        "default_chat_id_set": bool(os.getenv("TELEGRAM_CHAT_ID")),
+    }
+
+
+@app.get("/api/config")
+def get_config():
+    return _config_payload()
+
+
+@app.put("/api/config")
+def put_config(body: ConfigPatchBody):
+    try:
+        runtime_config.update(body.model_dump(exclude_none=True))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    results = state.rescore(None)
+    handle_new_scores(results)
+    return {**_config_payload(), "machines": results}
+
+
+@app.post("/api/config/reset")
+def reset_config():
+    runtime_config.reset()
+    results = state.rescore(None)
+    return {**_config_payload(), "machines": results}
+
+
+@app.post("/api/config/test-alert")
+def test_alert(body: TestAlertBody):
+    ok, detail = alerts.send_test_alert(body.chat_id)
+    return {"ok": ok, "detail": detail}

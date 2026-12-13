@@ -162,7 +162,13 @@ function AnswerCard({ msg }: { msg: Extract<Msg, { role: "assistant" }> }) {
 export function Chat({ initialMachine }: { initialMachine?: number }) {
   const { machines } = useVigil();
   const [machineId, setMachineId] = useState<number | "">(initialMachine ?? "");
-  const [voiceLang, setVoiceLang] = useState<"auto" | "en" | "ur">("auto");
+  const [voiceLang, setVoiceLang] = useState<"auto" | "en" | "ur">(() => {
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem("vigil_voice_lang");
+      if (saved === "auto" || saved === "en" || saved === "ur") return saved;
+    }
+    return "auto";
+  });
   const [input, setInput] = useState("");
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [busy, setBusy] = useState(false);
@@ -408,7 +414,14 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
             <button
               key={val}
               type="button"
-              onClick={() => setVoiceLang(val)}
+              onClick={() => {
+                setVoiceLang(val);
+                try {
+                  localStorage.setItem("vigil_voice_lang", val);
+                } catch {
+                  /* ignore */
+                }
+              }}
               aria-pressed={voiceLang === val}
               className={cn(
                 "chip cursor-pointer text-xs",

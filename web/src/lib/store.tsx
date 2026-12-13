@@ -16,6 +16,7 @@ type State = {
   refresh: () => Promise<void>;
   applyScored: (m: Machine[]) => void;
   addWorkOrder: (w: WorkOrder) => void;
+  updateWorkOrder: (w: WorkOrder) => void;
 };
 
 const Ctx = createContext<State | null>(null);
@@ -82,9 +83,14 @@ export function VigilProvider({ children }: { children: React.ReactNode }) {
 
   const addWorkOrder = useCallback((w: WorkOrder) => setWorkOrders((cur) => [w, ...cur.filter((x) => x.id !== w.id)]), []);
 
+  const updateWorkOrder = useCallback(
+    (w: WorkOrder) => setWorkOrders((cur) => cur.map((x) => (x.id === w.id ? w : x))),
+    [],
+  );
+
   const value = useMemo(
-    () => ({ machines, asOf, source, workOrders, metrics, health, loading, error, refresh, applyScored, addWorkOrder }),
-    [machines, asOf, source, workOrders, metrics, health, loading, error, refresh, applyScored, addWorkOrder],
+    () => ({ machines, asOf, source, workOrders, metrics, health, loading, error, refresh, applyScored, addWorkOrder, updateWorkOrder }),
+    [machines, asOf, source, workOrders, metrics, health, loading, error, refresh, applyScored, addWorkOrder, updateWorkOrder],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

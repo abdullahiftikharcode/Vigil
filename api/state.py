@@ -130,7 +130,19 @@ class State:
             tele, errs, end = self._window(ids)
             if tele.empty:
                 return []
-            results = predict(tele, errs, as_of=end)
+            try:
+                from . import config as cfg_mod
+                c = cfg_mod.get()
+                results = predict(
+                    tele,
+                    errs,
+                    as_of=end,
+                    thresholds={"yellow": c["threshold_yellow"], "red": c["threshold_red"]},
+                    baselines=c["baselines"],
+                    spike_red_pct=c["spike_red_pct"],
+                )
+            except TypeError:
+                results = predict(tele, errs, as_of=end)
             for r in results:
                 self.scores[r["machine_id"]] = r
             return results

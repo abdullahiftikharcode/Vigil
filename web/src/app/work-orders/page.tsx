@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { BellRing, ChevronDown } from "lucide-react";
+import { BellRing, Check, ChevronDown, RotateCcw } from "lucide-react";
 import { Collapse, Reveal } from "@/components/Motion";
 import { Empty, PriorityBadge, SectionTitle } from "@/components/ui";
+import { api } from "@/lib/api";
 import { cn, fmtDate, machineLabel } from "@/lib/format";
 import { useVigil } from "@/lib/store";
 import { WakeStatus } from "@/components/WakeStatus";
@@ -44,7 +45,19 @@ function Cites({ wo }: { wo: WorkOrder }) {
 }
 
 export default function WorkOrdersPage() {
-  const { workOrders, loading } = useVigil();
+  const { workOrders, loading, updateWorkOrder } = useVigil();
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  async function toggleStatus(wo: WorkOrder) {
+    setBusyId(wo.id);
+    try {
+      const next = wo.status === "open" ? "done" : "open";
+      const updated = await api.setWorkOrderStatus(wo.id, next);
+      updateWorkOrder(updated);
+    } finally {
+      setBusyId(null);
+    }
+  }
   return (
     <div className="pt-4">
       <SectionTitle sub="Created from a machine's prediction and the manual steps. High priority orders alert the supervisor.">
@@ -93,6 +106,26 @@ export default function WorkOrdersPage() {
                   {wo.alert_sent ? "Alert sent to supervisor" : "No alert sent"}
                 </span>
                 <span className="font-mono text-xs text-muted">{fmtDate(wo.created_at)}</span>
+              </div>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => void toggleStatus(wo)}
+                  disabled={busyId === wo.id}
+                  className="btn btn-sm"
+                >
+                  {wo.status === "open" ? (
+                    <>
+                      <Check size={14} aria-hidden="true" />
+                      Mark done
+                    </>
+                  ) : (
+                    <>
+                      <RotateCcw size={14} aria-hidden="true" />
+                      Reopen
+                    </>
+                  )}
+                </button>
               </div>
             </div>
             </Reveal>

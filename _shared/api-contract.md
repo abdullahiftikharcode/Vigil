@@ -17,6 +17,11 @@ Base URL: `NEXT_PUBLIC_API_URL` in the frontend (local default `http://localhost
 | `POST /api/voice` | multipart `audio` file | `{"text": str, "language": "ur"\|"en"\|"roman_ur"}` |
 | `GET /api/work-orders` | | `{"work_orders": [WorkOrder]}` newest first |
 | `POST /api/work-orders` | `{"machine_id": int, "problem": str?}` | `WorkOrder` (generated from the machine's prediction + manual steps) |
+| `PATCH /api/work-orders/{id}` | `{"status": "open"\|"done"}` | updated `WorkOrder` |
+| `GET /api/config` | | `{"config": RuntimeConfig, "telegram_configured": bool, "default_chat_id_set": bool}` |
+| `PUT /api/config` | partial `RuntimeConfig` | updated config + re-scored `"machines"` |
+| `POST /api/config/reset` | | reset `RuntimeConfig` + re-scored `"machines"` |
+| `POST /api/config/test-alert` | `{"chat_id": str?}` | `{"ok": bool, "detail": str}` |
 
 ## Shapes
 

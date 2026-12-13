@@ -12,6 +12,7 @@ const LINKS = [
   { href: "/", label: "Dashboard" },
   { href: "/work-orders", label: "Work orders" },
   { href: "/model", label: "Model" },
+  { href: "/settings", label: "Settings" },
 ];
 
 export function Nav() {

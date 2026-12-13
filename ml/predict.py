@@ -36,8 +36,13 @@ BASELINE = {
 }
 
 
-def _build_reasons(row: pd.Series, status: str) -> list[dict[str, Any]]:
+def _build_reasons(
+    row: pd.Series,
+    status: str,
+    baselines: dict[str, float] | None = None,
+) -> list[dict[str, Any]]:
     """Generate 1-3 plain-English reasons ordered by importance."""
+    base_map = baselines or BASELINE
     candidates: list[tuple[float, dict[str, Any]]] = []
 
     for s in SENSORS:
@@ -56,7 +61,7 @@ def _build_reasons(row: pd.Series, status: str) -> list[dict[str, Any]]:
             )
         else:
             # For single-row / short-history inputs, compare against normal operating baseline
-            base = BASELINE[s]
+            base = float(base_map.get(s, BASELINE[s]))
             base_pct = (float(row[s]) - base) / base * 100.0
             if abs(base_pct) >= 15.0 or (status != "green" and abs(base_pct) >= 8.0):
                 direction = "above" if base_pct > 0 else "below"
@@ -98,8 +103,9 @@ def _build_reasons(row: pd.Series, status: str) -> list[dict[str, Any]]:
                 }
             )
         else:
-            top_s = max(SENSORS, key=lambda s: abs(float(row[s]) - BASELINE[s]) / BASELINE[s])
-            base_pct = round((float(row[top_s]) - BASELINE[top_s]) / BASELINE[top_s] * 100.0, 1)
+            top_s = max(SENSORS, key=lambda s: abs(float(row[s]) - float(base_map.get(s, BASELINE[s]))) / float(base_map.get(s, BASELINE[s])))
+            b_val = float(base_map.get(top_s, BASELINE[top_s]))
+            base_pct = round((float(row[top_s]) - b_val) / b_val * 100.0, 1)
             reasons.append(
                 {
                     "feature": top_s,
@@ -114,6 +120,10 @@ def predict(
     telemetry: pd.DataFrame,
     errors: pd.DataFrame | None = None,
     as_of: pd.Timestamp | None = None,
+    *,
+    thresholds: dict[str, float] | None = None,
+    baselines: dict[str, float] | None = None,
+    spike_red_pct: float = 50.0,
 ) -> list[dict[str, Any]]:
     """Score each machine in telemetry for 24-hour failure risk.
 
@@ -121,6 +131,9 @@ def predict(
         telemetry: Raw telemetry rows (same columns as PdM_telemetry.csv).
         errors: Optional raw error rows (same columns as PdM_errors.csv).
         as_of: Optional scoring timestamp. Defaults to latest timestamp in telemetry.
+        thresholds: Optional override {"yellow": float, "red": float}.
+        baselines: Optional sensor baselines for single-row reason comparisons.
+        spike_red_pct: Percentage jump vs 24h mean that triggers immediate red risk.
 
     Returns:
         List of prediction dicts, one per machineID found in telemetry.
@@ -128,7 +141,8 @@ def predict(
     if telemetry is None or telemetry.empty:
         return []
 
-    bundle, thresholds = _load_artifacts()
+    bundle, default_thresholds = _load_artifacts()
+    active_thresholds = thresholds or default_thresholds
     feat_cols: list[str] = bundle["feature_columns"]
     clf_bin = bundle["binary_model"]
     clf_comp = bundle["component_model"]
@@ -142,18 +156,19 @@ def predict(
     fail_probs = clf_bin.predict_proba(X)[:, 1]
     comp_probs_raw = clf_comp.predict_proba(X)
 
-    yellow_cut = float(thresholds["yellow"])
-    red_cut = float(thresholds["red"])
+    yellow_cut = float(active_thresholds["yellow"])
+    red_cut = float(active_thresholds["red"])
+    spike_severe_pct = max(float(spike_red_pct) * 1.6, float(spike_red_pct) + 25.0)
 
     results: list[dict[str, Any]] = []
     for idx, row in feat_df.iterrows():
         prob = float(np.clip(fail_probs[idx], 0.0, 1.0))
 
-        # Guard against sudden live sensor spikes (e.g. +50%+ above 24h mean)
+        # Guard against sudden live sensor spikes above 24h mean
         max_spike_pct = max(abs(float(row[f"{s}_change_pct_24h"])) for s in SENSORS)
-        if max_spike_pct >= 80.0:
-            prob = max(prob, 0.85)
-        elif max_spike_pct >= 50.0:
+        if max_spike_pct >= spike_severe_pct:
+            prob = max(prob, min(0.95, max(red_cut + 0.15, 0.85)))
+        elif max_spike_pct >= float(spike_red_pct):
             prob = max(prob, red_cut)
 
         if prob >= red_cut:
@@ -183,7 +198,7 @@ def predict(
                 "status": status,
                 "likely_component": likely_component,
                 "component_probs": c_probs,
-                "reasons": _build_reasons(row, status),
+                "reasons": _build_reasons(row, status, baselines=baselines),
                 "sensor_snapshot": {
                     s: round(float(row[s]), 2) for s in SENSORS
                 },

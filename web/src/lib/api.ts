@@ -4,12 +4,14 @@
 import { mock } from "./mock";
 import type {
   ChatAnswer,
+  ConfigResponse,
   ErrorRow,
   Health,
   HistoryEvent,
   Machine,
   MachinesResponse,
   Metrics,
+  RuntimeConfig,
   SensorRow,
   WorkOrder,
 } from "./types";
@@ -305,5 +307,22 @@ export const api = {
       "/api/work-orders",
       json("POST", problem ? { machine_id: machineId, problem } : { machine_id: machineId }),
       () => mock.createWorkOrder(machineId, problem),
+    ),
+
+  setWorkOrderStatus: (id: string, status: "open" | "done") =>
+    call<WorkOrder>(`/api/work-orders/${id}`, json("PATCH", { status }), () => mock.setWorkOrderStatus(id, status)),
+
+  config: () => call<ConfigResponse>("/api/config", undefined, () => mock.config()),
+
+  updateConfig: (patch: Partial<RuntimeConfig>) =>
+    call<ConfigResponse>("/api/config", json("PUT", patch), () => mock.updateConfig(patch)),
+
+  resetConfig: () => call<ConfigResponse>("/api/config/reset", json("POST", {}), () => mock.resetConfig()),
+
+  testAlert: (chatId?: string) =>
+    call<{ ok: boolean; detail: string }>(
+      "/api/config/test-alert",
+      json("POST", chatId ? { chat_id: chatId } : {}),
+      () => mock.testAlert(),
     ),
 };

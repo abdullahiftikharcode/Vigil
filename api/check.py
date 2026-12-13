@@ -81,12 +81,14 @@ def expect(cond: bool, msg: str) -> None:
 
 
 def main() -> None:
-    from api import alerts, main as api_main, workorders
+    from api import alerts, config as runtime_config, main as api_main, workorders
 
     # isolate side effects
     tmp = Path(tempfile.mkdtemp())
     workorders.STORE = tmp / "work_orders.json"
     workorders.reset()
+    runtime_config.STORE = tmp / "config.json"
+    runtime_config.reset()
 
     # fake agent module
     class FakeAgent:
@@ -238,6 +240,16 @@ def main() -> None:
     sys.modules["agent"] = None  # import raises ImportError
     expect(c.post("/api/chat", json={"message": "hi"}).status_code == 503, "chat should 503 without agent")
     sys.modules["agent"] = FakeAgent
+
+    # config + work-order status update
+    cfg = c.get("/api/config")
+    expect(cfg.status_code == 200 and "threshold_red" in cfg.json().get("config", {}), "config get")
+    upd = c.put("/api/config", json={"threshold_yellow": 0.25, "threshold_red": 0.55})
+    expect(upd.status_code == 200 and upd.json()["config"]["threshold_red"] == 0.55 and len(upd.json().get("machines", [])) >= 1, "config put + rescore")
+    rst = c.post("/api/config/reset")
+    expect(rst.status_code == 200 and rst.json()["config"]["threshold_red"] == 0.6, "config reset")
+    patched = c.patch(f"/api/work-orders/{w['id']}", json={"status": "done"})
+    expect(patched.status_code == 200 and patched.json()["status"] == "done", "work order status patch")
 
     # CORS
     r = c.options("/api/machines", headers={"Origin": "https://foo.vercel.app", "Access-Control-Request-Method": "GET"})
