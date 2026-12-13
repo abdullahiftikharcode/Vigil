@@ -9,9 +9,28 @@ const mono = JetBrains_Mono({ variable: "--font-jetbrains-mono", subsets: ["lati
 const urdu = Noto_Nastaliq_Urdu({ variable: "--font-noto-urdu", subsets: ["arabic"], display: "swap" });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://vigil-seven-psi.vercel.app"),
   title: "Vigil, an AI maintenance engineer",
   description:
     "Vigil predicts machine failures 24 hours ahead, answers in Urdu or English, and writes the work order for you.",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/apple-icon", sizes: "180x180", type: "image/png" }],
+  },
+  openGraph: {
+    title: "Vigil — AI maintenance engineer for Pakistani factories",
+    description:
+      "Vigil predicts machine failures 24 hours ahead, answers in Urdu or English, and writes the work order for you.",
+    url: "https://vigil-seven-psi.vercel.app",
+    siteName: "Vigil",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Vigil — AI maintenance engineer for Pakistani factories",
+    description:
+      "Vigil predicts machine failures 24 hours ahead, answers in Urdu or English, and writes the work order for you.",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

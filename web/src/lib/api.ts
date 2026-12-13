@@ -287,9 +287,10 @@ export const api = {
       () => mock.chat(message, machineId),
     ),
 
-  voice: (audio: Blob, filename = "voice.webm") => {
+  voice: (audio: Blob, filename = "voice.webm", language?: "auto" | "en" | "ur") => {
     const fd = new FormData();
     fd.append("audio", audio, filename);
+    if (language && language !== "auto") fd.append("language", language);
     return call<{ text: string; language: "ur" | "en" | "roman_ur" }>(
       "/api/voice",
       { method: "POST", body: fd },

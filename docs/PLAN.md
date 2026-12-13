@@ -113,7 +113,7 @@ Vigil/
 - **Status:** `[ ] In Progress`
 - **Rubric Coverage:** Ease of use & live demo (**15 marks**), Health dashboard, Urdu voice UI.
 - **Tasks (in order):**
-  1. **Point Production Frontend to New Backend:** Set `NEXT_PUBLIC_API_URL=https://abdullahiftikharcode--vigil-api-web.us-east.modal.run` in Vercel (or deploy your own Vercel project from `web/` via `npx vercel --prod`).
+  1. **Point Production Frontend to New Backend:** `[x]` Live at `https://vigil-seven-psi.vercel.app/` pointing to `https://abdullahiftikharcode--vigil-api-web.us-east.modal.run`.
   2. **Stop Old Modal App:** Once added to Ahmad's workspace (`ahmedliaqat1036`), run `modal app stop vigil-api` in that profile so old credits stop draining.
   3. **Live Browser Mic & Voice Test:** Open `/ask`, record real Urdu / Roman Urdu audio, verify transcription lands in input box and returns page-cited steps.
   4. **Live Sensor Score + Alert Test:** Paste a brand-new spiked CSV row on the dashboard (`ScorePanel`), confirm machine turns 🔴, an auto work order appears in `/work-orders`, and a Telegram message arrives.

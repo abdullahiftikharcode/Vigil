@@ -24,6 +24,16 @@ const EXAMPLES = [
 const URDU_RE = /[؀-ۿ]/;
 const LANG_LABEL = { en: "English", ur: "Urdu", roman_ur: "Roman Urdu" } as const;
 
+type SpeechRecLike = {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult: ((ev: { results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }) => void) | null;
+  onerror: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+};
+
 function AnswerCard({ msg }: { msg: Extract<Msg, { role: "assistant" }> }) {
   const { addWorkOrder } = useVigil();
   const a = msg.answer;
@@ -152,13 +162,17 @@ function AnswerCard({ msg }: { msg: Extract<Msg, { role: "assistant" }> }) {
 export function Chat({ initialMachine }: { initialMachine?: number }) {
   const { machines } = useVigil();
   const [machineId, setMachineId] = useState<number | "">(initialMachine ?? "");
+  const [voiceLang, setVoiceLang] = useState<"auto" | "en" | "ur">("auto");
   const [input, setInput] = useState("");
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [busy, setBusy] = useState(false);
   const [rec, setRec] = useState<"idle" | "recording" | "transcribing">("idle");
+  const [liveText, setLiveText] = useState("");
   const [micError, setMicError] = useState<string | null>(null);
   const [level, setLevel] = useState(0);
   const recorder = useRef<MediaRecorder | null>(null);
+  const recogRef = useRef<SpeechRecLike | null>(null);
+  const liveTextRef = useRef("");
   const stream = useRef<MediaStream | null>(null);
   const audioCtx = useRef<AudioContext | null>(null);
   const meter = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -169,10 +183,15 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
   const nextId = useRef(1);
   const endRef = useRef<HTMLDivElement>(null);
   const machineRef = useRef<number | "">(machineId);
+  const voiceLangRef = useRef<"auto" | "en" | "ur">(voiceLang);
 
   useEffect(() => {
     machineRef.current = machineId;
   }, [machineId]);
+
+  useEffect(() => {
+    voiceLangRef.current = voiceLang;
+  }, [voiceLang]);
 
   useEffect(() => {
     if (msgs.length === 0) return; // don't scroll the page on first load
@@ -197,6 +216,12 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
   }
 
   const stopAll = useCallback(() => {
+    try {
+      recogRef.current?.stop();
+    } catch {
+      /* already stopped */
+    }
+    recogRef.current = null;
     if (meter.current) clearInterval(meter.current);
     if (cap.current) clearTimeout(cap.current);
     meter.current = null;
@@ -233,10 +258,47 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
       const mr = new MediaRecorder(st);
       chunks.current = [];
       discard.current = false;
+      liveTextRef.current = "";
+      setLiveText("");
+
+      // Live browser preview while MediaRecorder captures clean audio for Groq Whisper.
+      const SR =
+        (window as unknown as { SpeechRecognition?: new () => SpeechRecLike; webkitSpeechRecognition?: new () => SpeechRecLike })
+          .SpeechRecognition ||
+        (window as unknown as { webkitSpeechRecognition?: new () => SpeechRecLike }).webkitSpeechRecognition;
+      if (SR) {
+        try {
+          const sr = new SR();
+          sr.continuous = true;
+          sr.interimResults = true;
+          sr.lang = voiceLangRef.current === "en" ? "en-US" : "ur-PK";
+          sr.onresult = (ev) => {
+            let txt = "";
+            for (let i = 0; i < ev.results.length; i++) {
+              txt += ev.results[i][0].transcript + " ";
+            }
+            const clean = txt.trim();
+            if (clean) {
+              liveTextRef.current = clean;
+              setLiveText(clean);
+              setInput(clean);
+            }
+          };
+          sr.onerror = () => {
+            /* fallback silently to Whisper on stop */
+          };
+          sr.start();
+          recogRef.current = sr;
+        } catch {
+          recogRef.current = null;
+        }
+      }
+
       mr.ondataavailable = (e) => e.data.size && chunks.current.push(e.data);
       mr.onstop = async () => {
         stopAll();
         if (discard.current) {
+          setLiveText("");
           setRec("idle");
           return;
         }
@@ -244,8 +306,10 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
         try {
           const blob = new Blob(chunks.current, { type: mr.mimeType || "audio/webm" });
           const ext = blob.type.includes("mp4") ? "m4a" : blob.type.includes("ogg") ? "ogg" : "webm";
-          const r = await api.voice(blob, `voice.${ext}`);
-          setInput(r.text);
+          const r = await api.voice(blob, `voice.${ext}`, voiceLangRef.current);
+          if (r.text) setInput(r.text);
+          else if (liveTextRef.current) setInput(liveTextRef.current);
+          setLiveText("");
           setRec("idle");
           // Let the person review or edit, then press Enter.
           setTimeout(() => {
@@ -254,7 +318,13 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
             el?.setSelectionRange(el.value.length, el.value.length);
           }, 0);
         } catch (e) {
-          setMicError(e instanceof Error ? e.message : "Could not transcribe that. Try again or type.");
+          if (liveTextRef.current) {
+            setInput(liveTextRef.current);
+            setMicError("Server transcription failed, kept live browser transcript.");
+          } else {
+            setMicError(e instanceof Error ? e.message : "Could not transcribe that. Try again or type.");
+          }
+          setLiveText("");
           setRec("idle");
         }
       };
@@ -326,6 +396,30 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
             <option value={machineId}>{machineLabel(machineId)}</option>
           )}
         </select>
+        <div className="flex items-center gap-1.5 sm:ml-auto" role="group" aria-label="Voice language">
+          <span className="text-xs text-muted">Voice:</span>
+          {(
+            [
+              ["auto", "Auto (EN/UR)"],
+              ["en", "English"],
+              ["ur", "اردو"],
+            ] as const
+          ).map(([val, label]) => (
+            <button
+              key={val}
+              type="button"
+              onClick={() => setVoiceLang(val)}
+              aria-pressed={voiceLang === val}
+              className={cn(
+                "chip cursor-pointer text-xs",
+                voiceLang === val ? "!border-ink !bg-ink text-white" : "text-muted hover:text-ink",
+                val === "ur" && "urdu !leading-none py-1",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="flex min-h-[260px] flex-col gap-3" role="log" aria-live="polite" aria-label="Conversation">
@@ -381,7 +475,7 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
       <WakeStatus className="self-start" />
 
       {rec !== "idle" && (
-        <div role="status" className="flex items-center gap-3 text-sm text-muted">
+        <div role="status" className="flex flex-wrap items-center gap-3 text-sm text-muted">
           {rec === "recording" ? (
             <>
               <span className="flex h-5 items-center gap-[3px]" aria-hidden="true">
@@ -389,13 +483,21 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
                   <i key={i} className="block w-[3px] rounded-full bg-risk transition-[height] duration-100" style={{ height: `${4 + Math.round(level * w * 16)}px` }} />
                 ))}
               </span>
-              Listening… stops by itself when you pause
+              <span>Listening… stops by itself when you pause</span>
             </>
           ) : (
             <>
               <span className="wake-dot" aria-hidden="true" />
-              Transcribing…
+              <span>Refining transcript…</span>
             </>
+          )}
+          {liveText && (
+            <span
+              dir="auto"
+              className={cn("chip max-w-full truncate text-ink", URDU_RE.test(liveText) && "urdu !leading-[1.6]")}
+            >
+              {liveText}
+            </span>
           )}
         </div>
       )}

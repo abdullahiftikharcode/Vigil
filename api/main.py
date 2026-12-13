@@ -9,7 +9,7 @@ from typing import Optional
 
 import pandas as pd
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -160,10 +160,12 @@ def chat(body: ChatBody):
 
 
 @app.post("/api/voice")
-async def voice(audio: UploadFile = File(...)):
+async def voice(audio: UploadFile = File(...), language: Optional[str] = Form(None)):
     ag = _agent()
     data = await audio.read()
     try:
+        if language in ("en", "ur"):
+            return ag.transcribe(data, audio.filename or "audio", language=language)
         return ag.transcribe(data, audio.filename or "audio")
     except Exception as e:
         raise HTTPException(502, f"Transcription failed: {type(e).__name__}: {e}")

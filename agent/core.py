@@ -247,7 +247,35 @@ Return ONE JSON object with keys:
 # Urdu hint for Whisper: sets the script and teaches it shop-floor words.
 URDU_PROMPT = ("موٹر بہت گرم ہو رہی ہے، بیئرنگ سے آواز آ رہی ہے۔ "
                "پمپ کا پریشر کم ہے، وائبریشن زیادہ ہے۔ مشین نمبر سات۔")
-_HINDI_OR_URDU = {"hindi", "urdu", "hi", "ur", "punjabi", "pa"}
+
+
+def _has_devanagari(text: str) -> bool:
+    return any("\u0900" <= ch <= "\u097f" for ch in text)
+
+
+def _has_urdu_script(text: str) -> bool:
+    return any("\u0600" <= ch <= "\u06ff" for ch in text)
+
+
+def _to_urdu_script(text: str) -> str:
+    """Convert any accidental Devanagari/Hindi Whisper output into clean Urdu script."""
+    if not text or not _has_devanagari(text):
+        return text
+    try:
+        out, _ = llm.generate(
+            "Convert this spoken factory-maintenance sentence from Devanagari/Hindi script into "
+            "natural Pakistani Urdu script (Perso-Arabic Nastaliq script). Keep English technical "
+            "words (like motor, pump, bearing, vibration) natural or in Urdu script. Output ONLY "
+            f"the Urdu sentence, nothing else.\n\nText: {text}",
+            max_tokens=200,
+            temperature=0,
+        )
+        cleaned = (out or "").strip()
+        if cleaned and not _has_devanagari(cleaned):
+            return cleaned
+    except Exception:
+        pass
+    return text
 
 
 def _whisper(client, filename, audio_bytes, **kw):
@@ -256,21 +284,45 @@ def _whisper(client, filename, audio_bytes, **kw):
         temperature=0, **kw)
 
 
-def transcribe(audio_bytes: bytes, filename: str = "audio.webm") -> dict:
-    """Speech to text. Urdu speech always comes back in Urdu script, never Hindi.
+def _transcribe_urdu(client, filename: str, audio_bytes: bytes, fallback_text: str = "") -> str:
+    second = _whisper(
+        client,
+        filename,
+        audio_bytes,
+        model=llm.WHISPER_URDU_MODEL,
+        language="ur",
+        prompt=URDU_PROMPT,
+    )
+    text = (getattr(second, "text", None) or "").strip() or fallback_text
+    return _to_urdu_script(text)
 
-    Pass 1 lets Whisper detect the language (so English stays English). If it hears
-    Hindi/Urdu, or writes Devanagari, pass 2 re-transcribes with language='ur' and
-    an Urdu prompt, using the full large-v3 model for accuracy.
+
+def transcribe(audio_bytes: bytes, filename: str = "audio.webm", language: str | None = None) -> dict:
+    """Speech to text locked strictly to English ('en') and Urdu ('ur').
+
+    - If `language` is 'en' or 'ur', Whisper is pinned directly to that language.
+    - Otherwise ('auto'), Pass 1 runs Whisper; anything not clearly English (including Hindi,
+      Punjabi, Sindhi, Arabic, Persian, Devanagari, or Roman Urdu) is re-transcribed with
+      language='ur' and converted out of Devanagari if any Hindi script remains.
     """
     client = llm.groq_client()
+    hint = (language or "").strip().lower()
+    if hint == "en":
+        res = _whisper(client, filename, audio_bytes, model=llm.WHISPER_MODEL, language="en")
+        text = (getattr(res, "text", None) or "").strip()
+        return {"text": text, "language": "en"}
+    if hint == "ur":
+        text = _transcribe_urdu(client, filename, audio_bytes)
+        return {"text": text, "language": "ur"}
+
     first = _whisper(client, filename, audio_bytes, model=llm.WHISPER_MODEL)
     text = (getattr(first, "text", None) or "").strip()
     heard = (getattr(first, "language", None) or "").strip().lower()
-    devanagari = any("\u0900" <= ch <= "\u097f" for ch in text)
-    if heard in _HINDI_OR_URDU or devanagari:
-        second = _whisper(client, filename, audio_bytes, model=llm.WHISPER_URDU_MODEL,
-                          language="ur", prompt=URDU_PROMPT)
-        text = (getattr(second, "text", None) or "").strip() or text
-        return {"text": text, "language": "ur"}
-    return {"text": text, "language": detect_language(text) if text else "en"}
+    is_english = heard in {"english", "en"} and not _has_devanagari(text) and not _has_urdu_script(text)
+    if is_english and text and detect_language(text, use_llm=False) != "roman_ur":
+        return {"text": text, "language": "en"}
+    if not text and heard in {"english", "en"}:
+        return {"text": "", "language": "en"}
+
+    urdu_text = _transcribe_urdu(client, filename, audio_bytes, fallback_text=_to_urdu_script(text))
+    return {"text": urdu_text, "language": "ur"}
