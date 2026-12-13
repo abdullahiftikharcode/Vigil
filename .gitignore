@@ -16,3 +16,6 @@ venv/
 agent/index/
 
 .DS_Store
+
+# api runtime state
+api/data/

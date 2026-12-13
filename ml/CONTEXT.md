@@ -9,7 +9,7 @@ status: stub; `predict.py` returns contract-shaped heuristic output until the re
 - Reference: `_shared/prediction-contract.md` (what `predict()` must return)
 - Reference: `_shared/dataset.md` (files and columns)
 
-Do NOT load: `agent/`, `app/`. They consume `predict()` and never shape it.
+Do NOT load: `agent/`, `api/`, `web/`. They consume `predict()` and never shape it.
 
 ## Process
 1. Run `python ml/train.py` (planned): reads `data/raw/`, builds features with `ml/features.py`, trains, writes `ml/artifacts/`.

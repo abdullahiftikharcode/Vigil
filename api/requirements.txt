@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+pandas
+numpy
+python-dotenv
+httpx
+python-multipart
+google-genai
+groq
+pymupdf
+sentence-transformers
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
