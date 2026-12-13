@@ -63,10 +63,12 @@ body {
   mask-image: radial-gradient(ellipse 70% 80% at 50% 0%, #000 30%, transparent 80%);
 }
 
-:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-  border-radius: 8px;
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
 }
 
 @layer components {

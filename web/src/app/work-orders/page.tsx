@@ -105,27 +105,27 @@ export default function WorkOrdersPage() {
                   <BellRing size={15} aria-hidden="true" />
                   {wo.alert_sent ? "Alert sent to supervisor" : "No alert sent"}
                 </span>
-                <span className="font-mono text-xs text-muted">{fmtDate(wo.created_at)}</span>
-              </div>
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => void toggleStatus(wo)}
-                  disabled={busyId === wo.id}
-                  className="btn btn-sm"
-                >
-                  {wo.status === "open" ? (
-                    <>
-                      <Check size={14} aria-hidden="true" />
-                      Mark done
-                    </>
-                  ) : (
-                    <>
-                      <RotateCcw size={14} aria-hidden="true" />
-                      Reopen
-                    </>
-                  )}
-                </button>
+                <div className="flex items-center gap-2.5">
+                  <span className="font-mono text-xs text-muted">{fmtDate(wo.created_at)}</span>
+                  <button
+                    type="button"
+                    onClick={() => void toggleStatus(wo)}
+                    disabled={busyId === wo.id}
+                    className="btn btn-sm"
+                  >
+                    {wo.status === "open" ? (
+                      <>
+                        <Check size={14} aria-hidden="true" />
+                        Mark done
+                      </>
+                    ) : (
+                      <>
+                        <RotateCcw size={14} aria-hidden="true" />
+                        Reopen
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             </div>
             </Reveal>

@@ -282,8 +282,10 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
 
   useEffect(() => {
     if (!historyOpen) return;
-    setHistoryQuery("");
-    const t = setTimeout(() => searchInputRef.current?.focus(), 20);
+    const t = setTimeout(() => {
+      setHistoryQuery("");
+      searchInputRef.current?.focus();
+    }, 20);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setHistoryOpen(false);
     };
@@ -527,13 +529,12 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
             <option value={machineId}>{machineLabel(machineId)}</option>
           )}
         </select>
-        <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
-          <div className="flex items-center gap-1.5" role="group" aria-label="Voice language">
-            <span className="text-xs text-muted">Voice:</span>
+        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+          <div className="flex items-center gap-1 rounded-xl border border-line bg-surface p-1" role="group" aria-label="Voice language">
             {(
               [
-                ["auto", "Auto (EN/UR)"],
-                ["en", "English"],
+                ["auto", "Auto"],
+                ["en", "EN"],
                 ["ur", "اردو"],
               ] as const
             ).map(([val, label]) => (
@@ -550,8 +551,8 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
                 }}
                 aria-pressed={voiceLang === val}
                 className={cn(
-                  "chip cursor-pointer text-xs",
-                  voiceLang === val ? "!border-ink !bg-ink text-white" : "text-muted hover:text-ink",
+                  "cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium transition-colors",
+                  voiceLang === val ? "bg-white text-ink shadow-[0_1px_2px_rgba(31,32,28,0.1)]" : "text-muted hover:text-ink",
                   val === "ur" && "urdu !leading-none py-1",
                 )}
               >
@@ -563,14 +564,14 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
             type="button"
             onClick={() => setHistoryOpen((o) => !o)}
             aria-expanded={historyOpen}
-            className={cn("chip cursor-pointer text-xs", historyOpen ? "!border-ink bg-surface text-ink" : "text-muted hover:text-ink")}
+            className="btn btn-sm"
           >
-            <History size={12} aria-hidden="true" />
+            <History size={14} aria-hidden="true" />
             History{threads.length > 0 ? ` (${threads.length})` : ""}
           </button>
           {msgs.length > 0 && (
-            <button type="button" onClick={startNewChat} className="chip cursor-pointer bg-lime/40 text-xs text-ink hover:bg-lime">
-              <Plus size={12} aria-hidden="true" />
+            <button type="button" onClick={startNewChat} className="btn btn-sm">
+              <Plus size={14} aria-hidden="true" />
               New chat
             </button>
           )}
@@ -578,21 +579,21 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
       </div>
 
       {historyOpen && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-16 sm:pt-24">
+        <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-20 sm:pt-28">
           <button
             type="button"
             aria-label="Close chat history"
             tabIndex={-1}
             onClick={() => setHistoryOpen(false)}
-            className="backdrop-in fixed inset-0 bg-[rgba(31,32,28,0.34)]"
+            className="backdrop-in fixed inset-0 bg-[rgba(31,32,28,0.28)]"
           />
           <div
             role="dialog"
             aria-modal="true"
             aria-label="Chat history"
-            className="rise relative z-10 w-full max-w-[560px] overflow-hidden rounded-2xl border border-line bg-white shadow-[0_24px_60px_-20px_rgba(31,32,28,0.35)]"
+            className="rise relative z-10 w-full max-w-[520px] overflow-hidden rounded-2xl border border-line bg-white shadow-[0_20px_50px_-16px_rgba(31,32,28,0.24)]"
           >
-            <div className="flex items-center gap-2.5 border-b border-line px-4 py-3">
+            <div className="flex items-center gap-2.5 border-b border-line bg-surface px-4 py-3">
               <Search size={16} className="shrink-0 text-muted" aria-hidden="true" />
               <input
                 ref={searchInputRef}
@@ -600,31 +601,31 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
                 placeholder="Search chats..."
                 value={historyQuery}
                 onChange={(e) => setHistoryQuery(e.target.value)}
-                className="min-w-0 flex-1 bg-transparent text-[15px] text-ink placeholder:text-[#8a8c85] focus:outline-none"
+                className="min-w-0 flex-1 border-0 bg-transparent text-[15px] text-ink outline-none placeholder:text-[#8a8c85] focus:outline-none focus-visible:outline-none"
               />
               <button
                 type="button"
                 aria-label="Close chat history"
                 onClick={() => setHistoryOpen(false)}
-                className="rounded-lg p-1 text-muted transition-colors hover:bg-surface hover:text-ink"
+                className="grid h-7 w-7 place-items-center rounded-lg text-muted transition-colors hover:bg-white hover:text-ink"
               >
                 <X size={16} aria-hidden="true" />
               </button>
             </div>
 
-            <div className="max-h-[62vh] overflow-y-auto p-2">
+            <div className="max-h-[58vh] overflow-y-auto p-2">
               <button
                 type="button"
                 onClick={startNewChat}
-                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-ink transition-colors hover:bg-surface"
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-ink transition-colors hover:bg-surface"
               >
-                <span className="grid h-6 w-6 place-items-center rounded-lg bg-lime/70 text-ink">
+                <span className="grid h-6 w-6 place-items-center rounded-lg border border-line bg-surface text-ink">
                   <Plus size={14} aria-hidden="true" />
                 </span>
                 <span>New chat</span>
               </button>
 
-              <div className="mt-2 flex items-center justify-between px-3 py-1.5">
+              <div className="mt-1.5 flex items-center justify-between px-3 py-1.5">
                 <span className="text-xs font-medium text-muted">Recent chats</span>
                 {threads.length > 0 && (
                   <button
@@ -664,7 +665,7 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
                         <li
                           key={t.id}
                           className={cn(
-                            "group flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm transition-colors",
+                            "group flex items-center gap-2 rounded-xl px-3 py-2 text-sm transition-colors",
                             active ? "bg-surface font-medium" : "hover:bg-surface",
                           )}
                         >
@@ -673,12 +674,12 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
                             onClick={() => loadThread(t)}
                             className="flex min-w-0 flex-1 items-center gap-3 text-left"
                           >
-                            <MessageCircle size={16} className="shrink-0 text-muted" aria-hidden="true" />
+                            <MessageCircle size={15} className="shrink-0 text-muted" aria-hidden="true" />
                             <span dir="auto" className={cn("min-w-0 flex-1 truncate text-ink", isUrdu && "urdu !leading-[1.8]")}>
                               {t.title}
                             </span>
                             {t.machineId !== "" && (
-                              <span className="chip shrink-0 !px-2 !py-0 font-mono text-[11px]">{machineLabel(t.machineId)}</span>
+                              <span className="chip shrink-0 bg-pill !px-2 !py-0 font-mono text-[11px]">{machineLabel(t.machineId)}</span>
                             )}
                           </button>
                           <button
