@@ -14,7 +14,17 @@ _env = {}
 if not os.getenv("MODAL_IS_REMOTE") and (ROOT / ".env").exists():
     from dotenv import dotenv_values
     _vals = dotenv_values(ROOT / ".env")
-    _env = {k: _vals[k] for k in ("GEMINI_API_KEY", "GEMINI_MODEL", "GROQ_API_KEY") if _vals.get(k)}
+    _env = {
+        k: _vals[k]
+        for k in (
+            "GEMINI_API_KEY",
+            "GEMINI_MODEL",
+            "GROQ_API_KEY",
+            "TELEGRAM_BOT_TOKEN",
+            "TELEGRAM_CHAT_ID",
+        )
+        if _vals.get(k)
+    }
 secret = modal.Secret.from_dict(_env)
 
 image = (
