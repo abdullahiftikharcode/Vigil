@@ -109,6 +109,17 @@ class State:
             errs = errs[errs["machineID"].isin(ids)]
         if tele.empty:
             return tele, errs, None
+        if ids is not None:
+            # Keep each machine's own 48h window so mixed timestamps never drop a machine
+            m_end = tele.groupby("machineID")["datetime"].transform("max")
+            tele_w = tele[tele["datetime"] > m_end - pd.Timedelta(hours=SCORE_WINDOW_H)]
+            err_max = tele.groupby("machineID")["datetime"].max()
+            if not errs.empty:
+                e_end = errs["machineID"].map(err_max)
+                errs_w = errs[e_end.notna() & (errs["datetime"] > e_end - pd.Timedelta(hours=SCORE_WINDOW_H))]
+            else:
+                errs_w = errs
+            return tele_w, errs_w, None
         end = tele["datetime"].max()
         cut = end - pd.Timedelta(hours=SCORE_WINDOW_H)
         return tele[tele["datetime"] > cut], errs[errs["datetime"] > cut], end
@@ -117,7 +128,7 @@ class State:
         """Score all machines (ids=None) or only `ids`; update the cache; return results."""
         with LOCK:
             tele, errs, end = self._window(ids)
-            if end is None:
+            if tele.empty:
                 return []
             results = predict(tele, errs, as_of=end)
             for r in results:

@@ -28,7 +28,15 @@ def _load_artifacts() -> tuple[dict[str, Any], dict[str, float]]:
     return _MODEL_BUNDLE, _THRESHOLDS
 
 
-def _build_reasons(row: pd.Series) -> list[dict[str, Any]]:
+BASELINE = {
+    "volt": 170.0,
+    "rotate": 446.0,
+    "pressure": 100.0,
+    "vibration": 40.0,
+}
+
+
+def _build_reasons(row: pd.Series, status: str) -> list[dict[str, Any]]:
     """Generate 1-3 plain-English reasons ordered by importance."""
     candidates: list[tuple[float, dict[str, Any]]] = []
 
@@ -46,6 +54,22 @@ def _build_reasons(row: pd.Series) -> list[dict[str, Any]]:
                     },
                 )
             )
+        else:
+            # For single-row / short-history inputs, compare against normal operating baseline
+            base = BASELINE[s]
+            base_pct = (float(row[s]) - base) / base * 100.0
+            if abs(base_pct) >= 15.0 or (status != "green" and abs(base_pct) >= 8.0):
+                direction = "above" if base_pct > 0 else "below"
+                candidates.append(
+                    (
+                        abs(base_pct),
+                        {
+                            "feature": s,
+                            "change_pct": round(base_pct, 1),
+                            "text": f"{s.capitalize()} is {abs(base_pct):.0f}% {direction} normal baseline ({float(row[s]):.1f} vs {base:.0f})",
+                        },
+                    )
+                )
 
     for e in ERROR_TYPES:
         cnt = int(round(float(row[f"{e}_count_48h"])))
@@ -65,13 +89,24 @@ def _build_reasons(row: pd.Series) -> list[dict[str, Any]]:
     reasons = [item[1] for item in candidates[:3]]
 
     if not reasons:
-        reasons.append(
-            {
-                "feature": "vibration",
-                "change_pct": 0.0,
-                "text": "All sensor readings and error counts are within normal range",
-            }
-        )
+        if status == "green":
+            reasons.append(
+                {
+                    "feature": "vibration",
+                    "change_pct": 0.0,
+                    "text": "All sensor readings and error counts are within normal range",
+                }
+            )
+        else:
+            top_s = max(SENSORS, key=lambda s: abs(float(row[s]) - BASELINE[s]) / BASELINE[s])
+            base_pct = round((float(row[top_s]) - BASELINE[top_s]) / BASELINE[top_s] * 100.0, 1)
+            reasons.append(
+                {
+                    "feature": top_s,
+                    "change_pct": base_pct,
+                    "text": f"Combined sensor pattern indicates elevated failure risk ({top_s} at {float(row[top_s]):.1f})",
+                }
+            )
     return reasons
 
 
@@ -148,7 +183,7 @@ def predict(
                 "status": status,
                 "likely_component": likely_component,
                 "component_probs": c_probs,
-                "reasons": _build_reasons(row),
+                "reasons": _build_reasons(row, status),
                 "sensor_snapshot": {
                     s: round(float(row[s]), 2) for s in SENSORS
                 },

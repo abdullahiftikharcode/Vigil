@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { FlaskConical, Plus } from "lucide-react";
+import { useRef, useState } from "react";
+import { FlaskConical, Plus, Upload } from "lucide-react";
 import { api } from "@/lib/api";
 import { parseSensorCsv } from "@/lib/csv";
 import { machineLabel } from "@/lib/format";
@@ -20,6 +20,21 @@ export function ScorePanel() {
   const [result, setResult] = useState<Machine[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [row, setRow] = useState({ machineID: "", volt: "", rotate: "", pressure: "", vibration: "" });
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  async function onUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    try {
+      const content = await f.text();
+      setText(content);
+      setErrors([]);
+      setResult(null);
+    } catch {
+      setErrors(["Could not read the selected CSV file."]);
+    }
+  }
 
   function addRow() {
     const now = new Date();
@@ -97,6 +112,15 @@ export function ScorePanel() {
             <button type="button" className="btn btn-primary" onClick={submit} disabled={busy}>
               {busy ? "Scoring..." : "Score rows"}
             </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => fileRef.current?.click()}
+            >
+              <Upload size={14} aria-hidden="true" />
+              Upload CSV
+            </button>
+            <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={onUpload} />
             <button
               type="button"
               className="btn"
