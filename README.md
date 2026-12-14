@@ -21,6 +21,42 @@ Built for **The Infinity Hack '26 (AI Track)**, Vigil replaces paper registers, 
 
 ---
 
+## Screenshots
+
+Captured at **1920×1080** from the live app ([vigil-seven-psi.vercel.app](https://vigil-seven-psi.vercel.app/)) against the Modal API — same sample fleet scoring, open work orders, and a completed Urdu Ask turn with manual citations.
+
+<p align="center">
+  <img src="docs/assets/screenshots/01-dashboard.png" alt="Vigil dashboard — 100 machines, risk filter, KPI cards" width="900">
+</p>
+<p align="center"><em>Dashboard — fleet health, Risk / Watch / OK filters, live KPI strip</em></p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/02-machine-detail.png" alt="Machine detail — risk reasons, component probabilities, sensors, history" width="900">
+</p>
+<p align="center"><em>Machine detail — plain-English reasons, component likelihood, sensors, 90-day history</em></p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/03-ask.png" alt="Ask Vigil — Urdu / English technician chat with voice" width="900">
+</p>
+<p align="center"><em>Ask Vigil — Urdu / Roman Urdu / English Q&amp;A with mic and suggested prompts</em></p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/04-work-orders.png" alt="Work orders page" width="900">
+</p>
+<p align="center"><em>Work orders — auto-created from risk predictions and manual repair steps</em></p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/05-settings.png" alt="System settings — thresholds, roster, Telegram and WhatsApp" width="900">
+</p>
+<p align="center"><em>Settings — risk cut-offs, baselines, technician roster, Telegram &amp; WhatsApp (WAHA)</em></p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/06-model.png" alt="Model accuracy — F1, ROC-AUC, confusion matrix" width="900">
+</p>
+<p align="center"><em>Model — time-based holdout metrics, confusion matrix, per-component F1</em></p>
+
+---
+
 ## How It Works
 
 ```text
