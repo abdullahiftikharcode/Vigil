@@ -132,6 +132,7 @@ Vigil/
 > **Current Active Stage — Finish before 14 Dec, 4:00 PM (freeze at 5:00 PM).**
 - **Status:** `[ ] In Progress`
 - **Rubric Coverage:** Code quality, README & architecture (**10 marks**), Business impact & pitch (**10 marks**).
+- **Morning planning (14 Dec):** Priority order is (1) README polish already mostly done → (2) write a timed demo runbook → (3) record Clueso/demo footage → (4) 5-slide deck → (5) public repo + form. Keep product code frozen unless a judge-blocking bug appears.
 - **Tasks:**
   1. **Finalize [README.md](file:///c:/Users/jivot/Documents/Vigil/README.md):** Architecture diagram, live public links, local setup steps, model evaluation metrics (`ml/artifacts/metrics.json`), and full team member credits/ownership.
   2. **Security Audit:** Run `git status` and `git log` check to guarantee `.env`, `*.key`, and `data/raw/` were never committed.
