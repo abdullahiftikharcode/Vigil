@@ -1,7 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCircle2, ChevronDown, History, MessageCircle, Mic, Plus, Search, Send, Square, Trash2, Wrench, X } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  ArrowDown,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Copy,
+  History,
+  MessageCircle,
+  Mic,
+  Plus,
+  RotateCcw,
+  Search,
+  Send,
+  Square,
+  Trash2,
+  Wrench,
+  X,
+} from "lucide-react";
 import { Collapse } from "./Motion";
 import { WakeStatus } from "./WakeStatus";
 import { api } from "@/lib/api";
@@ -13,7 +30,7 @@ import Link from "next/link";
 type Msg =
   | { id: number; role: "user"; text: string }
   | { id: number; role: "assistant"; answer: ChatAnswer; machineId?: number; question: string }
-  | { id: number; role: "error"; text: string };
+  | { id: number; role: "error"; text: string; question?: string; machineId?: number };
 
 type ChatThread = {
   id: string;
@@ -81,6 +98,21 @@ function AnswerCard({ msg, selectedMachineId }: { msg: Extract<Msg, { role: "ass
   const [wo, setWo] = useState<WorkOrder | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  async function copyAnswer() {
+    const parts = [a.answer];
+    if (a.steps.length) parts.push(a.steps.map((s, i) => `${i + 1}. ${s}`).join("\n"));
+    if (a.explanation) parts.push(`${rtl ? "وجہ" : "Why"}: ${a.explanation}`);
+    if (a.citations.length) parts.push(`Sources: ${a.citations.map((c) => `${c.source} p. ${c.page}`).join(", ")}`);
+    try {
+      await navigator.clipboard.writeText(parts.join("\n\n"));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      /* clipboard blocked: nothing to do */
+    }
+  }
 
   async function create() {
     if (!targetMachineId) return;
@@ -98,7 +130,7 @@ function AnswerCard({ msg, selectedMachineId }: { msg: Extract<Msg, { role: "ass
   }
 
   return (
-    <div className="rise flex max-w-[92%] flex-col gap-3 rounded-2xl bg-[#f6f6f3] p-4 text-[15px]">
+    <div data-msg={msg.id} className="rise flex max-w-full flex-col gap-3 rounded-2xl bg-[#f6f6f3] p-4 text-[15px] break-words sm:max-w-[92%]">
       <div dir={rtl ? "rtl" : "ltr"} lang={rtl ? "ur" : undefined} className={cn("flex flex-col gap-3", rtl && "urdu text-right")}>
         <p className={cn("leading-relaxed", rtl && "!leading-[2.2]")}>{a.answer}</p>
         {a.steps.length > 0 && (
@@ -125,7 +157,7 @@ function AnswerCard({ msg, selectedMachineId }: { msg: Extract<Msg, { role: "ass
               <button
                 key={i}
                 type="button"
-                className="chip cursor-pointer bg-pill hover:border-[#9dbfef]"
+                className="tap chip cursor-pointer bg-pill hover:border-[#9dbfef]"
                 aria-expanded={citeOpen && cite === i}
                 aria-controls={`cite-${msg.id}`}
                 onClick={() => {
@@ -178,6 +210,18 @@ function AnswerCard({ msg, selectedMachineId }: { msg: Extract<Msg, { role: "ass
         <span className="chip ml-auto text-muted">
           {LANG_LABEL[a.language]} · answered by {a.provider}
         </span>
+        <button
+          type="button"
+          onClick={copyAnswer}
+          aria-label={copied ? "Answer copied" : "Copy answer"}
+          title={copied ? "Copied" : "Copy answer"}
+          className="btn btn-sm !h-8 !w-8 !px-0 text-muted hover:text-ink"
+        >
+          {copied ? <Check size={14} className="text-ok-ink" aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+        </button>
+        <span className="sr-only" role="status">
+          {copied ? "Answer copied" : ""}
+        </span>
       </div>
       {err && (
         <p role="alert" className="text-sm text-risk-ink">
@@ -227,11 +271,12 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
   const meter = useRef<ReturnType<typeof setInterval> | null>(null);
   const cap = useRef<ReturnType<typeof setTimeout> | null>(null);
   const discard = useRef(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const chunks = useRef<Blob[]>([]);
   const nextId = useRef(1);
   const endRef = useRef<HTMLDivElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
+  const [atBottom, setAtBottom] = useState(true);
   const machineRef = useRef<number | "">(machineId);
   const voiceLangRef = useRef<"en" | "ur">(voiceLang);
 
@@ -329,15 +374,64 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
     nextId.current = 1;
   }
 
-  useEffect(() => {
-    if (msgs.length === 0) return; // don't scroll on first load
+  // Is the log scrolled to the end? Drives the bottom fade and the jump-to-latest button.
+  const checkBottom = useCallback(() => {
     const el = logRef.current;
-    if (el) {
-      el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    if (!el) return;
+    setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 24);
+  }, []);
+
+  useEffect(() => {
+    const el = logRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => checkBottom());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [checkBottom]);
+
+  useEffect(() => {
+    const el = logRef.current;
+    if (!el) return;
+    const raf = requestAnimationFrame(checkBottom);
+    if (msgs.length === 0) return () => cancelAnimationFrame(raf); // don't scroll on first load
+    // A long answer opens at its first line, so nobody has to scroll back up to read it.
+    const last = msgs[msgs.length - 1];
+    const node = !busy && last.role === "assistant" ? el.querySelector<HTMLElement>(`[data-msg="${last.id}"]`) : null;
+    if (node && node.offsetHeight > el.clientHeight - 48) {
+      el.scrollTo({ top: Math.max(0, node.offsetTop - 12), behavior: "smooth" });
     } else {
-      endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+      el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
     }
-  }, [msgs, busy]);
+    return () => cancelAnimationFrame(raf);
+  }, [msgs, busy, checkBottom]);
+
+  // The composer grows with the text (voice transcripts included), up to its max height.
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    // Empty: keep one line, so a long placeholder never makes the box taller.
+    if (!input) {
+      el.style.height = "";
+      return;
+    }
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight + 2, 160)}px`;
+  }, [input]);
+
+  async function ask(q: string, mid: number | undefined) {
+    setBusy(true);
+    try {
+      const answer = await api.chat(q, mid);
+      setMsgs((m) => [...m, { id: nextId.current++, role: "assistant", answer, machineId: mid, question: q }]);
+    } catch (e) {
+      setMsgs((m) => [
+        ...m,
+        { id: nextId.current++, role: "error", text: e instanceof Error ? e.message : "Something went wrong. Try again.", question: q, machineId: mid },
+      ]);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function send(text: string) {
     const q = text.trim();
@@ -345,15 +439,13 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
     const mid = machineRef.current === "" ? undefined : machineRef.current;
     setInput("");
     setMsgs((m) => [...m, { id: nextId.current++, role: "user", text: q }]);
-    setBusy(true);
-    try {
-      const answer = await api.chat(q, mid);
-      setMsgs((m) => [...m, { id: nextId.current++, role: "assistant", answer, machineId: mid, question: q }]);
-    } catch (e) {
-      setMsgs((m) => [...m, { id: nextId.current++, role: "error", text: e instanceof Error ? e.message : "Something went wrong. Try again." }]);
-    } finally {
-      setBusy(false);
-    }
+    await ask(q, mid);
+  }
+
+  function retry(m: Extract<Msg, { role: "error" }>) {
+    if (busy || !m.question) return;
+    setMsgs((all) => all.filter((x) => x.id !== m.id));
+    void ask(m.question, m.machineId);
   }
 
   const stopAll = useCallback(() => {
@@ -516,14 +608,14 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
   const sorted = [...machines].sort((a, b) => a.machine_id - b.machine_id);
 
   return (
-    <div className="card !rounded-[20px] flex h-[clamp(380px,calc(100dvh-285px),720px)] flex-col gap-4 sm:h-[clamp(430px,calc(100dvh-245px),740px)]">
-      <div className="flex shrink-0 flex-wrap items-center gap-3">
+    <div className="card !rounded-[20px] flex h-[clamp(420px,calc(100dvh-262px),720px)] flex-col gap-3 p-4 sm:h-[clamp(430px,calc(100dvh-245px),740px)] sm:gap-4 sm:p-5">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2.5">
         <label htmlFor="machine-sel" className="text-sm font-medium">
           Machine
         </label>
         <select
           id="machine-sel"
-          className="field !h-10 !w-auto min-w-[200px] text-sm"
+          className="field !h-10 min-w-0 flex-1 text-sm sm:!w-auto sm:min-w-[200px] sm:flex-none"
           value={machineId}
           onChange={(e) => setMachineId(e.target.value === "" ? "" : Number(e.target.value))}
         >
@@ -538,7 +630,7 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
             <option value={machineId}>{machineLabel(machineId)}</option>
           )}
         </select>
-        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+        <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
           <div className="flex items-center gap-1 rounded-xl border border-line bg-surface p-1" role="group" aria-label="Voice language">
             {(
               [
@@ -559,7 +651,7 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
                 }}
                 aria-pressed={voiceLang === val}
                 className={cn(
-                  "cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium transition-colors",
+                  "tap cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium transition-colors",
                   voiceLang === val ? "bg-white text-ink shadow-[0_1px_2px_rgba(31,32,28,0.1)]" : "text-muted hover:text-ink",
                   val === "ur" && "urdu !leading-none py-1",
                 )}
@@ -572,15 +664,16 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
             type="button"
             onClick={() => setHistoryOpen((o) => !o)}
             aria-expanded={historyOpen}
-            className="btn btn-sm"
+            className="btn btn-sm ml-auto sm:ml-0"
           >
             <History size={14} aria-hidden="true" />
-            History{threads.length > 0 ? ` (${threads.length})` : ""}
+            History
+            {threads.length > 0 && <span className="hidden sm:inline">{`(${threads.length})`}</span>}
           </button>
           {msgs.length > 0 && (
-            <button type="button" onClick={startNewChat} className="btn btn-sm">
+            <button type="button" onClick={startNewChat} className="btn btn-sm !w-9 !px-0 sm:!w-auto sm:!px-3.5" title="New chat">
               <Plus size={14} aria-hidden="true" />
-              New chat
+              <span className="sr-only sm:not-sr-only">New chat</span>
             </button>
           )}
         </div>
@@ -615,7 +708,7 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
                 type="button"
                 aria-label="Close chat history"
                 onClick={() => setHistoryOpen(false)}
-                className="grid h-7 w-7 place-items-center rounded-lg text-muted transition-colors hover:bg-white hover:text-ink"
+                className="tap-lg grid h-7 w-7 place-items-center rounded-lg text-muted transition-colors hover:bg-white hover:text-ink"
               >
                 <X size={16} aria-hidden="true" />
               </button>
@@ -639,7 +732,7 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
                   <button
                     type="button"
                     onClick={clearHistory}
-                    className="text-xs text-muted underline underline-offset-2 hover:text-risk-ink"
+                    className="tap text-xs text-muted underline underline-offset-2 hover:text-risk-ink"
                   >
                     Clear all
                   </button>
@@ -694,7 +787,7 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
                             type="button"
                             onClick={() => deleteThread(t.id)}
                             aria-label="Delete conversation"
-                            className="shrink-0 rounded-lg p-1 text-muted opacity-70 transition-opacity hover:text-risk-ink sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
+                            className="tap shrink-0 rounded-lg p-1 text-muted opacity-70 transition-opacity hover:text-risk-ink sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
                           >
                             <Trash2 size={14} aria-hidden="true" />
                           </button>
@@ -709,15 +802,17 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
         </div>
       )}
 
+      <div className="relative flex min-h-0 flex-1 flex-col">
       <div
         ref={logRef}
-        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain pr-1.5"
+        onScroll={checkBottom}
+        className={cn("relative flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain pr-1.5", !atBottom && "log-fade")}
         role="log"
         aria-live="polite"
         aria-label="Conversation"
       >
         {msgs.length === 0 && (
-          <div className="flex flex-1 flex-col items-start justify-center gap-3 py-6">
+          <div className="flex flex-1 flex-col items-start justify-center gap-3 py-2 sm:py-6">
             <p className="text-lg font-medium tracking-tight">Describe the problem in Urdu, Roman Urdu or English.</p>
             <p className="text-sm text-muted">You can type or use the microphone. Try one of these.</p>
             <div className="flex flex-wrap gap-2">
@@ -727,7 +822,7 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
                   type="button"
                   onClick={() => send(ex)}
                   lang={/[؀-ۿ]/.test(ex) ? "ur" : undefined}
-                  className={cn("chip h-auto cursor-pointer px-3.5 py-2 text-left text-[13px] hover:border-[#c9cac4]", /[؀-ۿ]/.test(ex) && "urdu")}
+                  className={cn("chip h-auto min-h-9 cursor-pointer px-3.5 py-2 text-left text-[13px] hover:border-[#c9cac4]", /[؀-ۿ]/.test(ex) && "urdu")}
                 >
                   {ex}
                 </button>
@@ -739,30 +834,62 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
           m.role === "user" ? (
             <div
               key={m.id}
+              data-msg={m.id}
               dir="auto"
-              className={cn("rise max-w-[85%] self-end rounded-2xl bg-ink px-4 py-2.5 text-[15px] text-white", /[؀-ۿ]/.test(m.text) && "urdu !leading-[2]")}
+              className={cn(
+                "rise max-w-[85%] self-end whitespace-pre-wrap break-words rounded-2xl bg-ink px-4 py-2.5 text-[15px] text-white",
+                /[؀-ۿ]/.test(m.text) && "urdu !leading-[2]",
+              )}
             >
               {m.text}
             </div>
           ) : m.role === "assistant" ? (
             <AnswerCard key={m.id} msg={m} selectedMachineId={machineId === "" ? undefined : machineId} />
           ) : (
-            <p key={m.id} role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-risk-ink">
-              {m.text}
-            </p>
+            <div
+              key={m.id}
+              data-msg={m.id}
+              role="alert"
+              className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-risk-ink"
+            >
+              <span className="min-w-0 flex-1">{m.text}</span>
+              {m.question && m.id === msgs[msgs.length - 1].id && (
+                <button
+                  type="button"
+                  onClick={() => retry(m)}
+                  disabled={busy}
+                  className="tap inline-flex items-center gap-1.5 font-medium underline underline-offset-4 disabled:opacity-50"
+                >
+                  <RotateCcw size={13} aria-hidden="true" />
+                  Try again
+                </button>
+              )}
+            </div>
           ),
         )}
         {busy && (
-          <div className="rise self-start" role="status">
+          <div className="rise flex items-center gap-3 self-start" role="status">
             <span className="typing" aria-hidden="true">
               <i />
               <i />
               <i />
             </span>
-            <span className="sr-only">Vigil is checking the manual and repair history</span>
+            <span className="text-sm text-muted">Checking the manual and repair history…</span>
           </div>
         )}
         <div ref={endRef} />
+      </div>
+      {!atBottom && msgs.length > 0 && (
+        <button
+          type="button"
+          onClick={() => logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: "smooth" })}
+          aria-label="Jump to the latest message"
+          title="Jump to latest"
+          className="btn btn-sm rise absolute bottom-2 left-1/2 !h-9 !w-9 -translate-x-1/2 !rounded-full !px-0 shadow-[0_8px_20px_-10px_rgba(31,32,28,0.45)]"
+        >
+          <ArrowDown size={16} aria-hidden="true" />
+        </button>
+      )}
       </div>
 
       <WakeStatus className="self-start" />
@@ -802,7 +929,7 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
       )}
 
       <form
-        className="flex shrink-0 gap-2.5"
+        className="flex shrink-0 items-end gap-2.5"
         onSubmit={(e) => {
           e.preventDefault();
           void send(input);
@@ -811,15 +938,24 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
         <label htmlFor="ask-input" className="sr-only">
           Ask Vigil
         </label>
-        <input
+        <textarea
           id="ask-input"
           ref={inputRef}
+          rows={1}
           dir="auto"
           lang={URDU_RE.test(input) ? "ur" : undefined}
-          className={cn("field min-w-0 flex-1", URDU_RE.test(input) && "urdu !leading-[1.6] text-[17px]")}
+          enterKeyHint="send"
+          className={cn("field composer min-w-0 flex-1", URDU_RE.test(input) && "urdu !leading-[1.8] text-[17px]")}
           placeholder={rec === "recording" ? "Listening…" : rec === "transcribing" ? "Transcribing…" : "Apna masla likhein ya bolein..."}
           value={input}
           onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            // Enter sends, Shift+Enter starts a new line. Leave Enter alone while an IME is composing.
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              void send(input);
+            }
+          }}
           autoComplete="off"
         />
         <button

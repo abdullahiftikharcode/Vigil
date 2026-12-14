@@ -573,3 +573,26 @@ textarea.field {
   position: absolute;
   inset: -10px;
 }
+
+/* Chat log: fade the bottom edge while there is more to scroll, so cut-off content reads as "more below". */
+.log-fade {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
+}
+
+/* Chat composer: grows with the message, up to about five lines. */
+textarea.composer {
+  resize: none;
+  height: 44px;
+  min-height: 44px;
+  max-height: 160px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  line-height: 22px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+textarea.composer::placeholder {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
