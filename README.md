@@ -58,6 +58,11 @@ Captured at **1920×1080** from the live app ([vigil-factory.vercel.app](https:/
 </p>
 <p align="center"><em>Model — time-based holdout metrics, confusion matrix, per-component F1</em></p>
 
+<p align="center">
+  <img src="docs/assets/screenshots/07-telegram-alerts.jpg" alt="Telegram alerts from the Vigil bot: machine, failure probability, likely component, top reason and work order number" width="340">
+</p>
+<p align="center"><em>Telegram alerts: when a machine turns Risk, the supervisor's phone gets the machine, 24h failure probability, likely part, top reason and the new work order</em></p>
+
 ---
 
 ## How It Works
