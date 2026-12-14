@@ -9,6 +9,7 @@ import type { HistoryEvent, Machine, WorkOrder } from "@/lib/types";
 import { useVigil } from "@/lib/store";
 import { Empty, StatusBadge } from "./ui";
 import { WakeStatus } from "./WakeStatus";
+import { Busy, MachineDetailSkeleton } from "./Skeleton";
 
 const KIND = {
   error: { label: "Error", Icon: AlertTriangle },
@@ -71,12 +72,10 @@ export function MachineDetail({ machineId, headingId }: { machineId: number; hea
           <Empty title={`Machine ${machineId} was not found`}>{error ?? "Check the ID, or pick a machine from the dashboard."}</Empty>
         </div>
       ) : (
-        <div className="flex flex-col gap-3" aria-busy="true">
+        <Busy label={`Loading machine ${machineId}`} className="flex flex-col gap-3">
           <WakeStatus className="self-start" />
-          <div className="skeleton h-8 w-48 rounded-lg" />
-          <div className="skeleton h-24 rounded-xl" />
-          <div className="skeleton h-24 rounded-xl" />
-        </div>
+          <MachineDetailSkeleton />
+        </Busy>
       )
     );
   }

@@ -500,18 +500,35 @@ textarea.field {
   }
 }
 
-/* Getting-ready state: shimmering placeholders and a quiet status line */
+/* Getting-ready state: shimmering placeholders and a quiet status line.
+   The light band is pinned to the viewport (background-attachment: fixed), so every
+   placeholder on screen catches the same sweep instead of each one shining on its own.
+   Browsers that ignore fixed backgrounds (iOS Safari) still get a sweep per block. */
 .skeleton {
-  background: linear-gradient(100deg, #f1f1ee 30%, #fafaf8 50%, #f1f1ee 70%);
-  background-size: 200% 100%;
-  animation: shimmer 1.6s linear infinite;
+  background-color: #ebebe6;
+  background-image: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0) 35%,
+    rgba(255, 255, 255, 0.5) 43%,
+    rgba(255, 255, 255, 0.92) 49%,
+    rgba(255, 255, 255, 0.92) 51%,
+    rgba(255, 255, 255, 0.5) 57%,
+    rgba(255, 255, 255, 0) 65%
+  );
+  background-size: 200vw 100vh;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  background-position: -130vw 0;
+  animation: shimmer 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
+/* Sweep left to right, then rest a beat before the next pass. */
 @keyframes shimmer {
-  from {
-    background-position: 120% 0;
+  0% {
+    background-position: -130vw 0;
   }
-  to {
-    background-position: -80% 0;
+  70%,
+  100% {
+    background-position: 30vw 0;
   }
 }
 .wake-pill {
@@ -550,7 +567,7 @@ textarea.field {
 @media (prefers-reduced-motion: reduce) {
   .skeleton {
     animation: none;
-    background: #f1f1ee;
+    background-image: none;
   }
   .wake-dot {
     animation: none;

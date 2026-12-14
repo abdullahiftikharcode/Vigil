@@ -7,7 +7,7 @@ import { useInView } from "@/lib/motion";
 import { useVigil } from "@/lib/store";
 import type { Machine, Status } from "@/lib/types";
 import { MachineDrawer } from "./Drawer";
-import { ScorePanel } from "./ScorePanel";
+import { LazyScorePanel } from "./LazyScorePanel";
 import { CountUp, Marquee, Reveal } from "./Motion";
 import { StatusPill } from "./StatusPill";
 import { Empty } from "./ui";
@@ -246,7 +246,7 @@ export function Dashboard() {
         {loading && machines.length === 0 ? (
           <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10" aria-busy="true">
             {Array.from({ length: 20 }).map((_, i) => (
-              <div key={i} className="skeleton h-[52px] rounded-xl" style={{ animationDelay: `${(i % 10) * 90}ms` }} />
+              <div key={i} className="skeleton h-[52px] rounded-xl" />
             ))}
           </div>
         ) : shown.length === 0 ? (
@@ -265,7 +265,7 @@ export function Dashboard() {
       </Reveal>
 
       <Reveal>
-        <ScorePanel />
+        <LazyScorePanel />
       </Reveal>
 
       {open !== null && <MachineDrawer machineId={open} onClose={() => setOpen(null)} />}

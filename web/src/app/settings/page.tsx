@@ -22,6 +22,7 @@ import {
 import { Reveal } from "@/components/Motion";
 import { SectionTitle } from "@/components/ui";
 import { WakeStatus } from "@/components/WakeStatus";
+import { Busy, SettingsSkeleton } from "@/components/Skeleton";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/format";
 import { useVigil } from "@/lib/store";
@@ -331,13 +332,10 @@ export default function SettingsPage() {
       </SectionTitle>
 
       {!cfg ? (
-        <div className="flex flex-col gap-4">
+        <Busy label="Loading settings" className="flex flex-col gap-4">
           <WakeStatus className="self-start" />
-          <div className="grid gap-4 md:grid-cols-2" aria-busy="true">
-            <div className="skeleton h-64 rounded-2xl" />
-            <div className="skeleton h-64 rounded-2xl" />
-          </div>
-        </div>
+          <SettingsSkeleton />
+        </Busy>
       ) : (
         <div className="flex flex-col gap-6">
           <div className="grid gap-5 lg:grid-cols-2">
