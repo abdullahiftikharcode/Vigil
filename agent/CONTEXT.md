@@ -2,7 +2,7 @@
 
 One job: take a technician's question (Urdu, Roman Urdu or English; text or voice) plus a machine's risk and history, and return repair steps with manual page references, related past repairs and an explanation. Entry points: `_shared/api-contract.md`, "Python entry points".
 
-status: working; `check.md` passes (6 questions, EN/Roman Urdu/Urdu, Gemini + Groq fallback). Voice (`transcribe`) untested without audio.
+status: working; `check.md` passes (6 questions, EN/Roman Urdu/Urdu; latest gate ran Gemini-primary with Groq fallback still wired). Voice (`transcribe`) untested without audio.
 
 ## Inputs
 - Working: the technician's question; `predict()` output for the machine (shape in `_shared/prediction-contract.md`)
