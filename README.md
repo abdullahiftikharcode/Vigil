@@ -11,10 +11,10 @@
   <a href="https://abdullahiftikharcode--vigil-api-web.us-east.modal.run/api/health"><img src="https://img.shields.io/badge/API-Modal_FastAPI-CEE3FF?style=flat&labelColor=1F201C" alt="Live API"></a>
   <a href="ml/artifacts/metrics.json"><img src="https://img.shields.io/badge/Test_F1-0.974-0E9F6E?style=flat&labelColor=1F201C" alt="Test F1 0.974"></a>
   <a href="docs/PLAN.md"><img src="https://img.shields.io/badge/Architecture-ICM-1F201C?style=flat" alt="ICM Architecture"></a>
-  <a href="Infinity_Hack_26_AI_Track_Problem_Statement.pdf"><img src="https://img.shields.io/badge/Infinity_Hack_'26-AI_Track-F97316?style=flat&labelColor=1F201C" alt="Infinity Hack 26 AI Track"></a>
+  <img src="https://img.shields.io/badge/Infinity_Hack_'26-AI_Track-F97316?style=flat&labelColor=1F201C" alt="Infinity Hack 26 AI Track">
 </p>
 
-Built for [The Infinity Hack '26 (AI Track)](Infinity_Hack_26_AI_Track_Problem_Statement.pdf), Vigil replaces paper registers, unread 500-page English manuals, and reactive breakdowns with a live health dashboard, a page-cited RAG technician assistant, and zero-touch supervisor alerts via Telegram and WhatsApp.
+Built for **The Infinity Hack '26 (AI Track)**, Vigil replaces paper registers, unread 500-page English manuals, and reactive breakdowns with a live health dashboard, a page-cited RAG technician assistant, and zero-touch supervisor alerts via Telegram and WhatsApp.
 
 > [!NOTE]
 > **Live Demo:** Open **[vigil-seven-psi.vercel.app](https://vigil-seven-psi.vercel.app/)** (first backend wake after 5 idle minutes takes ~25 s on Modal free tier while preloading the manual index; the dashboard shows a live wake status indicator).
@@ -161,6 +161,7 @@ Vigil follows **ICM (Interpretable Context Methodology)**: every module owns one
 
 - **Ahmad** (`ahmad1036`) — RAG & Urdu/English voice agent, FastAPI & Modal architecture, Next.js UI & design system
 - **Muhammad Abdullah** ([@abdullahiftikharcode](https://github.com/abdullahiftikharcode)) — Failure-prediction ML pipeline & evaluation, Modal/Vercel deployment, Modal-hosted WAHA WhatsApp QR pairing, multi-recipient alerts, live Settings & custom PDF RAG upload
+- **[@faizanamer123](https://github.com/faizanamer123)** — Collaborator
 
 ## License
 
