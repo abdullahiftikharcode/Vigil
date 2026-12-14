@@ -14,9 +14,9 @@ def make_work_order_steps(machine, problem=None):
     return core.make_work_order_steps(machine, problem)
 
 
-def transcribe(audio_bytes, filename="audio.webm"):
+def transcribe(audio_bytes, filename="audio.webm", language=None):
     from . import core
-    return core.transcribe(audio_bytes, filename)
+    return core.transcribe(audio_bytes, filename, language=language)
 
 
 __all__ = ["answer", "make_work_order_steps", "transcribe"]
