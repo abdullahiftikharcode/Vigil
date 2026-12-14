@@ -181,8 +181,8 @@ export function Dashboard() {
 
       <Reveal>
       <section aria-labelledby="grid-title" className="card card-hover !rounded-[20px]">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
+        <div className="mb-4 flex items-start justify-between gap-3 sm:items-center">
+          <div className="min-w-0">
             <h2 id="grid-title" className="text-xl font-semibold tracking-[-0.02em]">
               Machine health
             </h2>
@@ -197,9 +197,9 @@ export function Dashboard() {
               )}
             </p>
           </div>
-          <button type="button" className="btn btn-sm" onClick={doRefresh} aria-label="Refresh machines now">
+          <button type="button" className="btn btn-sm shrink-0 max-sm:!w-9 max-sm:!px-0" onClick={doRefresh} aria-label="Refresh machines now">
             <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} aria-hidden="true" />
-            Refresh
+            <span className="hidden sm:inline">Refresh</span>
           </button>
         </div>
 

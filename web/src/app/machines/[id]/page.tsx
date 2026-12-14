@@ -11,7 +11,7 @@ export default function MachinePage() {
   const id = Number(params.id);
   return (
     <div className="mx-auto max-w-3xl">
-      <Link href="/" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-ink">
+      <Link href="/" className="tap mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-ink">
         <ArrowLeft size={14} aria-hidden="true" />
         Back to dashboard
       </Link>

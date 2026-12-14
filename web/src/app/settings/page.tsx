@@ -390,7 +390,7 @@ export default function SettingsPage() {
                           threshold_red: Math.max(cfg.threshold_red, Math.min(0.95, +(y + 0.05).toFixed(2))),
                         });
                       }}
-                      className="w-full accent-[#1f201c]"
+                      className="h-8 w-full cursor-pointer accent-[#1f201c]"
                     />
                   </div>
                   <div>
@@ -413,7 +413,7 @@ export default function SettingsPage() {
                           threshold_yellow: Math.min(cfg.threshold_yellow, Math.max(0.05, +(r - 0.05).toFixed(2))),
                         });
                       }}
-                      className="w-full accent-[#1f201c]"
+                      className="h-8 w-full cursor-pointer accent-[#1f201c]"
                     />
                   </div>
                 </div>
@@ -431,7 +431,7 @@ export default function SettingsPage() {
                     step={5}
                     value={cfg.spike_red_pct}
                     onChange={(e) => setCfg({ ...cfg, spike_red_pct: Number(e.target.value) })}
-                    className="w-full accent-[#1f201c]"
+                    className="h-8 w-full cursor-pointer accent-[#1f201c]"
                   />
                 </div>
               </section>
@@ -483,7 +483,7 @@ export default function SettingsPage() {
                         onClick={() => setCfg({ ...cfg, default_voice_lang: val })}
                         aria-pressed={(cfg.default_voice_lang === "ur" ? "ur" : "en") === val}
                         className={cn(
-                          "cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
+                          "tap cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
                           (cfg.default_voice_lang === "ur" ? "ur" : "en") === val
                             ? "bg-white text-ink shadow-[0_1px_2px_rgba(31,32,28,0.1)]"
                             : "text-muted hover:text-ink",
@@ -517,7 +517,7 @@ export default function SettingsPage() {
                         onClick={() => removeItem("roster", tech, 1)}
                         disabled={cfg.roster.length <= 1}
                         aria-label={`Remove ${tech}`}
-                        className="rounded-full p-1 text-muted hover:text-risk-ink disabled:opacity-30"
+                        className="tap-lg rounded-full p-1 text-muted hover:text-risk-ink disabled:opacity-30"
                       >
                         <Trash2 size={12} aria-hidden="true" />
                       </button>
@@ -616,7 +616,7 @@ export default function SettingsPage() {
                             type="button"
                             onClick={() => removeItem("telegram_chat_ids", cid)}
                             aria-label={`Remove chat ID ${cid}`}
-                            className="rounded-full p-1 text-muted hover:text-risk-ink"
+                            className="tap-lg rounded-full p-1 text-muted hover:text-risk-ink"
                           >
                             <Trash2 size={12} aria-hidden="true" />
                           </button>
@@ -693,30 +693,32 @@ export default function SettingsPage() {
                           ? `Status: ${wahaStatus.status}`
                           : "Not connected"}
                   </span>
-                  {wahaStatus.status === "WORKING" ? (
-                    <button type="button" className="btn btn-sm" onClick={disconnectWhatsApp} disabled={wahaBusy}>
-                      <LogOut size={14} aria-hidden="true" />
-                      Disconnect
-                    </button>
-                  ) : (
+                  <div className="flex items-center gap-2">
+                    {wahaStatus.status === "WORKING" ? (
+                      <button type="button" className="btn btn-sm" onClick={disconnectWhatsApp} disabled={wahaBusy}>
+                        <LogOut size={14} aria-hidden="true" />
+                        Disconnect
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={connectWhatsApp}
+                        disabled={wahaBusy}
+                      >
+                        <Link2 size={14} aria-hidden="true" />
+                        {wahaBusy ? "Starting..." : wahaStatus.status === "SCAN_QR_CODE" ? "Refresh QR" : "Connect WhatsApp"}
+                      </button>
+                    )}
                     <button
                       type="button"
-                      className="btn btn-primary btn-sm"
-                      onClick={connectWhatsApp}
-                      disabled={wahaBusy}
+                      className="btn btn-sm !w-9 !px-0"
+                      aria-label="Refresh WhatsApp status"
+                      onClick={() => void refreshWaha(cfg.waha_url.trim() || undefined, cfg.waha_session.trim() || undefined)}
                     >
-                      <Link2 size={14} aria-hidden="true" />
-                      {wahaBusy ? "Starting..." : wahaStatus.status === "SCAN_QR_CODE" ? "Refresh QR" : "Connect WhatsApp"}
+                      <RefreshCw size={14} aria-hidden="true" />
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    aria-label="Refresh WhatsApp status"
-                    onClick={() => void refreshWaha(cfg.waha_url.trim() || undefined, cfg.waha_session.trim() || undefined)}
-                  >
-                    <RefreshCw size={14} aria-hidden="true" />
-                  </button>
+                  </div>
                 </div>
               </div>
 
@@ -774,7 +776,7 @@ export default function SettingsPage() {
                           type="button"
                           onClick={() => removeItem("waha_chat_ids", num)}
                           aria-label={`Remove WhatsApp recipient ${num}`}
-                          className="rounded-full p-1 text-muted hover:text-risk-ink"
+                          className="tap-lg rounded-full p-1 text-muted hover:text-risk-ink"
                         >
                           <Trash2 size={12} aria-hidden="true" />
                         </button>
@@ -914,7 +916,7 @@ export default function SettingsPage() {
                       <div className="flex min-w-0 items-center gap-2.5">
                         <FileText size={16} className="shrink-0 text-muted" aria-hidden="true" />
                         <span className="truncate font-mono font-medium text-ink">{m.name}</span>
-                        <span className={cn("chip text-[11px]", m.builtin ? "bg-pill" : "bg-white")}>
+                        <span className={cn("chip shrink-0 whitespace-nowrap text-xs", m.builtin ? "bg-pill" : "bg-white")}>
                           {m.builtin ? "Built-in" : "Custom"}
                         </span>
                       </div>
@@ -928,7 +930,7 @@ export default function SettingsPage() {
                             onClick={() => void onDeleteManual(m.name)}
                             disabled={manualBusy}
                             aria-label={`Remove ${m.name}`}
-                            className="rounded-full p-1 text-muted hover:text-risk-ink disabled:opacity-40"
+                            className="tap-lg rounded-full p-1 text-muted hover:text-risk-ink disabled:opacity-40"
                           >
                             <Trash2 size={13} aria-hidden="true" />
                           </button>

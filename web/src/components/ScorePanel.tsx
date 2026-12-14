@@ -125,7 +125,7 @@ export function ScorePanel() {
     <section aria-labelledby="score-title" className="card !rounded-[20px]">
       <div className="mb-1 flex items-center gap-2">
         <FlaskConical size={20} aria-hidden="true" />
-        <h2 id="score-title" className="text-xl font-semibold tracking-[-0.02em]">
+        <h2 id="score-title" className="scroll-mt-28 text-xl font-semibold tracking-[-0.02em]">
           Test with new sensor rows
         </h2>
       </div>
@@ -156,7 +156,7 @@ export function ScorePanel() {
               <button
                 key={p.id}
                 type="button"
-                className={`chip cursor-pointer ${activePreset === p.id ? "border-ink bg-pill" : "bg-white hover:border-[#9dbfef]"}`}
+                className={`tap chip cursor-pointer ${activePreset === p.id ? "border-ink bg-pill" : "bg-white hover:border-[#9dbfef]"}`}
                 onClick={() => applyPreset(p)}
               >
                 {p.label}
@@ -164,7 +164,7 @@ export function ScorePanel() {
             ))}
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn btn-primary" onClick={submit} disabled={busy}>
+            <button type="button" className="btn btn-primary max-sm:w-full" onClick={submit} disabled={busy}>
               {busy ? "Scoring..." : "Score rows"}
             </button>
             <button
@@ -219,12 +219,12 @@ export function ScorePanel() {
               </div>
             ))}
           </div>
-          <div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <button type="button" className="btn btn-sm" onClick={addRow}>
               <Plus size={14} aria-hidden="true" />
               Add row to the list
             </button>
-            <span className="ml-3 text-xs text-muted">Uses the current hour as the time.</span>
+            <span className="text-xs text-muted">Uses the current hour as the time.</span>
           </div>
 
           <div aria-live="polite">

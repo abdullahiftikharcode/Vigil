@@ -22,7 +22,7 @@ function Cites({ wo }: { wo: WorkOrder }) {
           <button
             key={i}
             type="button"
-            className="chip cursor-pointer bg-pill"
+            className="tap chip cursor-pointer bg-pill"
             aria-expanded={open && cite === i}
             onClick={() => {
               if (open && cite === i) setOpen(false);
@@ -88,7 +88,7 @@ export default function WorkOrdersPage() {
                 </div>
               </div>
               <p className="text-sm text-muted">
-                <Link href={`/machines/${wo.machine_id}`} className="font-mono font-medium text-ink underline underline-offset-4">
+                <Link href={`/machines/${wo.machine_id}`} className="tap font-mono font-medium text-ink underline underline-offset-4">
                   {machineLabel(wo.machine_id)}
                 </Link>
                 {wo.likely_component ? ` · ${wo.likely_component}` : ""} · assigned to <span className="text-ink">{wo.assigned_to}</span>

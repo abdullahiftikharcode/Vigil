@@ -211,7 +211,7 @@ export function MachineDetail({ machineId, headingId }: { machineId: number; hea
               <span className="font-mono">{created.id}</span> created, assigned to {created.assigned_to}
               {created.alert_sent ? ". Alert sent to supervisor." : "."}
             </span>
-            <Link href="/work-orders" className="font-medium underline underline-offset-4">
+            <Link href="/work-orders" className="tap font-medium underline underline-offset-4">
               View work orders
             </Link>
           </p>

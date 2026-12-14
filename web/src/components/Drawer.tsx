@@ -63,7 +63,7 @@ export function MachineDrawer({ machineId, onClose }: { machineId: number; onClo
         className={`${closing ? "drawer-out" : "drawer-in"} absolute right-0 top-0 flex h-full w-full max-w-[560px] flex-col bg-white shadow-[-12px_0_40px_-16px_rgba(31,32,28,0.3)]`}
       >
         <div className="flex items-center justify-between gap-2 border-b border-line px-5 py-3">
-          <Link href={`/machines/${machineId}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-ink">
+          <Link href={`/machines/${machineId}`} className="tap inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-ink">
             <ExternalLink size={14} aria-hidden="true" />
             Open full page
           </Link>
