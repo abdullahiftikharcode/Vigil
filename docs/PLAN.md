@@ -129,15 +129,14 @@ Vigil/
 ---
 
 ### Stage 6 — Submission Package, Repo Cleanup & Code Freeze (`README.md`, `docs/`)
-> **Current Active Stage — Finish before 14 Dec, 4:00 PM (freeze at 5:00 PM).**
-- **Status:** `[ ] In Progress`
+> **Current Active Stage — Finish before 14 Dec, 4:00 PM (freeze at 5:00 PM).** Full audit: [submission-checklist.md](submission-checklist.md).
+- **Status:** `[~] Almost ready` — product + deck + video OK; **repo still private**; pitch/credits not pushed yet.
 - **Rubric Coverage:** Code quality, README & architecture (**10 marks**), Business impact & pitch (**10 marks**).
-- **Morning planning (14 Dec):** Priority order is (1) README polish already mostly done → (2) write a timed demo runbook → (3) record Clueso/demo footage → (4) 5-slide deck → (5) public repo + form. Keep product code frozen unless a judge-blocking bug appears.
 - **Tasks:**
-  1. **Finalize [README.md](../README.md):** Architecture diagram, live public links, local setup steps, model evaluation metrics (`ml/artifacts/metrics.json`), and full team member credits/ownership.
-  2. **Security Audit:** Run `git status` and `git log` check to guarantee `.env`, `*.key`, and `data/raw/` were never committed.
-  3. **Make GitHub Repo Public** (repo owner).
-  4. **Record 3-Minute Demo Video:** Follow [demo-runbook.md](demo-runbook.md) — live dashboard → spiked sensor row → auto work order + Telegram/WhatsApp alert → Urdu voice Q&A with manual page citations → `/model` metrics.
-  5. **Build 5-Slide Pitch Deck:** Follow [pitch-outline.md](pitch-outline.md) — `Problem -> Solution -> Demo -> Tech -> Impact`.
-  6. **Final Push & Code Freeze:** Push final docs/README before **4:00 PM** submission; zero commits after **5:00 PM**.
-- **Gate:** Submission form sent with public GitHub link, live app URL, 3-minute demo video, and 5-slide deck before 4:00 PM.
+  1. **Finalize [README.md](../README.md):** ✅ Live links, architecture, metrics, screenshots, team credits (Faizan credits local — push with deck).
+  2. **Security Audit:** ✅ `.env`, keys, and `data/raw/` never appear in git history.
+  3. **Make GitHub Repo Public** (repo owner): ❌ **Still private** — must flip before form submit.
+  4. **Record 3-Minute Demo Video:** ✅ [Vimeo](https://vimeo.com/1255080591) · [Google Drive](https://drive.google.com/file/d/1ghKa_l541vilvcoJImWkOp2Vk7TSKquo/view?usp=sharing).
+  5. **Build 5-Slide Pitch Deck:** ✅ Delivered by Faizan — [Vigil-pitch-deck.pdf](Vigil-pitch-deck.pdf) (beats in [pitch-outline.md](pitch-outline.md)).
+  6. **Final Push & Code Freeze:** ⏳ Commit/push deck + docs before **4:00 PM**; zero product commits after **5:00 PM**.
+- **Gate:** Submission form sent with **public** GitHub link, live app URL, 3-minute demo video URL, and 5-slide deck before 4:00 PM.

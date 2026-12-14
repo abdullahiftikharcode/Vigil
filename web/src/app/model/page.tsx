@@ -32,7 +32,7 @@ export default function ModelPage() {
         ) : (
           <div className="flex flex-col gap-5">
             <p className="text-sm text-muted">
-              Label: {ready.label}. Split: {ready.split}. Risk at {pc(ready.threshold_red)} and above, watch at {pc(ready.threshold_yellow)}.
+              Label: {ready.label}. Split: {ready.split} (time-based holdout — later dates only). Risk at {pc(ready.threshold_red)} and above, watch at {pc(ready.threshold_yellow)}.
             </p>
             <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
               {(

@@ -54,14 +54,18 @@ image = image.workdir(APP_DIR).run_commands("python -m agent.ingest")
 volume = modal.Volume.from_name("vigil-data", create_if_missing=True)
 
 
+# Keep warm through judging / demo window (~3 days). About $0.11/hr while set to 1.
+# Flip back to 0 after the hack to save credits. Frontend also keep-alives while a tab is open.
+KEEP_WARM = os.getenv("VIGIL_KEEP_WARM", "1") != "0"
+PUBLIC_API = "https://abdullahiftikharcode--vigil-api-web.us-east.modal.run"
+
+
 @app.function(
     image=image,
     secrets=[secret],
     volumes={f"{APP_DIR}/api/data": volume},
-    # Scale to zero: no container runs (or bills) while nobody uses the app.
-    # The web app pings /api/health on open and every few minutes while a tab is
-    # visible, so the container wakes on first visit and sleeps 5 min after the last.
-    min_containers=0,
+    # min_containers=1 avoids cold starts for judges; scaledown still applies if set back to 0.
+    min_containers=1 if KEEP_WARM else 0,
     max_containers=1,
     scaledown_window=300,
     timeout=3600,
@@ -95,3 +99,23 @@ def web():
 
     threading.Thread(target=_commit_loop, daemon=True).start()
     return fastapi_app
+
+
+# Self-ping every 4 minutes so even if min_containers is 0, scaledown_window (5 min) never fires.
+_keepwarm_image = modal.Image.debian_slim(python_version="3.12").pip_install("httpx")
+
+
+@app.function(
+    image=_keepwarm_image,
+    schedule=modal.Period(minutes=4),
+    timeout=60,
+)
+def keepwarm():
+    import httpx
+
+    url = f"{PUBLIC_API}/api/health"
+    try:
+        r = httpx.get(url, timeout=45.0)
+        print(f"keepwarm {url} -> {r.status_code} {r.text[:120]}")
+    except Exception as e:
+        print(f"keepwarm failed: {e}")

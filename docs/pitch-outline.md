@@ -1,5 +1,7 @@
 # Vigil — 5-Slide Pitch Outline (Stage 6)
 
+Owner: **Faizan** ([@faizanamer123](https://github.com/faizanamer123)). Final deck: [Vigil-pitch-deck.pdf](Vigil-pitch-deck.pdf).
+
 Target: ~30–40 s spoken per slide. Keep product UI for the live demo, not screenshots on every slide.
 
 ## Slide 1 — Problem

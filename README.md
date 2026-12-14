@@ -9,6 +9,7 @@
 <p align="center">
   <a href="https://vigil-seven-psi.vercel.app/"><img src="https://img.shields.io/badge/Live_App-vigil-A7F374?style=flat&labelColor=1F201C" alt="Live App"></a>
   <a href="https://abdullahiftikharcode--vigil-api-web.us-east.modal.run/api/health"><img src="https://img.shields.io/badge/API-Modal_FastAPI-CEE3FF?style=flat&labelColor=1F201C" alt="Live API"></a>
+  <a href="https://vimeo.com/1255080591"><img src="https://img.shields.io/badge/Demo_Video-Vimeo-1AB7EA?style=flat&labelColor=1F201C" alt="Demo Video on Vimeo"></a>
   <a href="ml/artifacts/metrics.json"><img src="https://img.shields.io/badge/Test_F1-0.974-0E9F6E?style=flat&labelColor=1F201C" alt="Test F1 0.974"></a>
   <a href="docs/PLAN.md"><img src="https://img.shields.io/badge/Architecture-ICM-1F201C?style=flat" alt="ICM Architecture"></a>
   <img src="https://img.shields.io/badge/Infinity_Hack_'26-AI_Track-F97316?style=flat&labelColor=1F201C" alt="Infinity Hack 26 AI Track">
@@ -18,6 +19,8 @@ Built for **The Infinity Hack '26 (AI Track)**, Vigil replaces paper registers, 
 
 > [!NOTE]
 > **Live Demo:** Open **[vigil-seven-psi.vercel.app](https://vigil-seven-psi.vercel.app/)** (first backend wake after 5 idle minutes takes ~25 s on Modal free tier while preloading the manual index; the dashboard shows a live wake status indicator).
+>
+> **3-minute demo video:** [Vimeo](https://vimeo.com/1255080591) · [Google Drive](https://drive.google.com/file/d/1ghKa_l541vilvcoJImWkOp2Vk7TSKquo/view?usp=sharing) · Pitch deck: [`docs/Vigil-pitch-deck.pdf`](docs/Vigil-pitch-deck.pdf)
 
 ---
 
@@ -189,7 +192,7 @@ Vigil follows **ICM (Interpretable Context Methodology)**: every module owns one
 | [`api/`](api/) | FastAPI server, work orders, alerts, Modal & WAHA | [`main.py`](api/main.py), [`state.py`](api/state.py), [`config.py`](api/config.py), [`alerts.py`](api/alerts.py), [`modal_app.py`](api/modal_app.py), [`waha_modal.py`](api/waha_modal.py) |
 | [`web/`](web/) | Next.js dashboard, chat, work orders, settings | [`Dashboard.tsx`](web/src/components/Dashboard.tsx), [`Chat.tsx`](web/src/components/Chat.tsx), [`settings/page.tsx`](web/src/app/settings/page.tsx) |
 | [`data/`](data/) | Committed 7-day sample (`raw/` gitignored) | [`sample/`](data/sample/), [`CONTEXT.md`](data/CONTEXT.md) |
-| [`docs/`](docs/) | Phased plan & handoff notes | [`PLAN.md`](docs/PLAN.md), [`handoff-ml.md`](docs/handoff-ml.md), [`handoff-next.md`](docs/handoff-next.md) |
+| [`docs/`](docs/) | Plan, pitch, demo & handoffs | [`PLAN.md`](docs/PLAN.md), [`Vigil-pitch-deck.pdf`](docs/Vigil-pitch-deck.pdf), [`demo-runbook.md`](docs/demo-runbook.md), [`handoff-ml.md`](docs/handoff-ml.md) |
 
 ---
 
@@ -197,7 +200,7 @@ Vigil follows **ICM (Interpretable Context Methodology)**: every module owns one
 
 - **Ahmad** (`ahmad1036`) — RAG & Urdu/English voice agent, FastAPI & Modal architecture, Next.js UI & design system
 - **Muhammad Abdullah** ([@abdullahiftikharcode](https://github.com/abdullahiftikharcode)) — Failure-prediction ML pipeline & evaluation, Modal/Vercel deployment, Modal-hosted WAHA WhatsApp QR pairing, multi-recipient alerts, live Settings & custom PDF RAG upload
-- **[@faizanamer123](https://github.com/faizanamer123)** — Collaborator
+- **Faizan** ([@faizanamer123](https://github.com/faizanamer123)) — 5-slide judge pitch deck ([`docs/Vigil-pitch-deck.pdf`](docs/Vigil-pitch-deck.pdf)), pitch narrative & slide outline, Stage 6 submission / demo planning (`docs/pitch-outline.md`, `docs/demo-runbook.md`, `docs/kickoff-notes.md`), business-impact story for Infinity Hack '26
 
 ## License
 

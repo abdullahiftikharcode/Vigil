@@ -106,8 +106,14 @@ export function MachineDetail({ machineId, headingId }: { machineId: number; hea
         </h3>
         <ul className="grid gap-2.5 sm:grid-cols-2">
           {shown.reasons.map((r, i) => (
-            <li key={i} className="rounded-xl border border-dashed border-[#c9cac4] bg-white p-3 text-sm leading-snug">
-              {r.text}
+            <li key={i} className="flex items-start justify-between gap-2 rounded-xl border border-dashed border-[#c9cac4] bg-white p-3 text-sm leading-snug">
+              <span>{r.text}</span>
+              {r.change_pct != null && Number.isFinite(r.change_pct) && (
+                <span className="shrink-0 font-mono text-xs text-muted">
+                  {r.change_pct > 0 ? "+" : ""}
+                  {Math.round(r.change_pct)}%
+                </span>
+              )}
             </li>
           ))}
         </ul>

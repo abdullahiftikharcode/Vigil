@@ -33,6 +33,9 @@ SYSTEM = (
     "You are Vigil, an AI maintenance engineer for factories in Pakistan. You help "
     "technicians fix motors, pumps and compressors. Be concrete, short and practical. "
     "Ground every technical claim ONLY in the numbered manual excerpts you are given. "
+    "Cite only excerpt numbers you actually used in the answer or steps; leave "
+    "used_excerpts empty and set covered=false when the excerpts do not address the "
+    "question — never invent pages or paraphrase uncovered topics as if cited. "
     "Never invent page numbers, torque values or part numbers. Always put safety first: "
     "lockout/tagout (switch off and isolate power) before any work on electrical or "
     "rotating equipment. Output valid JSON only.")
@@ -155,7 +158,7 @@ def answer(message: str, machine: dict | None = None, history: list[dict] | None
         q = _english_query(message, machine)
         if q:
             queries.append(q)
-    chunks = ingest.search(queries, k=5)
+    chunks = ingest.search(queries, k=8)
 
     mach_txt = "none"
     if machine:
@@ -182,8 +185,8 @@ Write the reply in {LANG_NAME[lang]}. Technical terms like motor, bearing, RPM m
 Return ONE JSON object with exactly these keys:
 - "answer": 2-5 sentence direct reply in the technician's language, mentioning page numbers like (p. 12) for facts from the manual.
 - "steps": array of 3-7 short, imperative repair/check steps in the same language. The FIRST step must be lockout/tagout: switch off and isolate power.
-- "used_excerpts": array of the excerpt numbers you actually relied on (empty if the manual does not cover the question).
-- "covered": true only if the excerpts really address the question; false otherwise (then give general safe steps and do not cite pages).
+- "used_excerpts": array of excerpt numbers whose text you actually used in answer or steps (empty if none apply). Do not list unused excerpts.
+- "covered": true only if those excerpts really address the question; false otherwise (then give general safe steps, empty used_excerpts, and do not cite pages).
 - "explanation": one or two sentences in the technician's language explaining why this machine is at risk, translated from the machine's reasons; null if no machine data.
 - "history_events": array of numbers of history events relevant to the question or the likely failing component (same component replaced before, same error recurring); empty if none.
 - "describes_fault": true if the technician describes a fault/symptom."""

@@ -54,6 +54,8 @@ const EXAMPLES = [
   "motor bohat garam ho rahi hai aur awaaz aa rahi hai",
   "Bearing noise on pump, what should I check?",
   "موٹر سے بہت شور آ رہا ہے",
+  "Pump seal is leaking at the stuffing box. What should I check?",
+  "How do I verify motor rotation before starting the pump?",
 ];
 
 const URDU_RE = /[؀-ۿ]/;
@@ -75,7 +77,7 @@ function AnswerCard({ msg, selectedMachineId }: { msg: Extract<Msg, { role: "ass
   const rtl = a.language === "ur";
   const targetMachineId = msg.machineId ?? selectedMachineId;
   const [cite, setCite] = useState(0);
-  const [citeOpen, setCiteOpen] = useState(false);
+  const [citeOpen, setCiteOpen] = useState(() => a.citations.length > 0);
   const [wo, setWo] = useState<WorkOrder | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -153,9 +155,9 @@ function AnswerCard({ msg, selectedMachineId }: { msg: Extract<Msg, { role: "ass
       )}
 
       {a.history_matches.length > 0 && (
-        <div className="text-sm">
-          <p className="mb-1 font-semibold">Similar past events</p>
-          <ul className="flex flex-col gap-0.5 text-muted">
+        <div className="rounded-xl border border-line bg-surface p-3 text-sm">
+          <p className="mb-1.5 font-semibold tracking-tight">Similar past events</p>
+          <ul className="flex flex-col gap-1 text-muted">
             {a.history_matches.map((h, i) => (
               <li key={i}>
                 <span className="font-mono text-ink">{h.detail}</span> · {h.kind} · <span className="font-mono">{fmtDate(h.datetime)}</span>

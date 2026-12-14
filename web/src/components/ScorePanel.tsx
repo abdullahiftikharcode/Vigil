@@ -9,9 +9,37 @@ import { useVigil } from "@/lib/store";
 import type { Machine } from "@/lib/types";
 import { StatusBadge } from "./ui";
 
-const EXAMPLE = `datetime,machineID,volt,rotate,pressure,vibration
+const HEADER = "datetime,machineID,volt,rotate,pressure,vibration";
+
+const PRESETS: { id: string; label: string; csv: string }[] = [
+  {
+    id: "mild",
+    label: "Mild",
+    csv: `${HEADER}
 2016-01-01 00:00:00,12,171.2,402.5,101.3,56.8
-2016-01-01 00:00:00,13,168.4,451.0,99.1,39.6`;
+2016-01-01 00:00:00,13,168.4,451.0,99.1,39.6`,
+  },
+  {
+    id: "spike",
+    label: "Spike risk",
+    csv: `${HEADER}
+2016-01-02 03:00:00,77,250.0,250.0,170.0,100.0`,
+  },
+  {
+    id: "unseen",
+    label: "Unseen OK",
+    csv: `${HEADER}
+2016-01-02 04:00:00,999,170.0,450.0,100.0,40.0`,
+  },
+];
+
+const EXAMPLE = PRESETS[0].csv;
+
+function looksShortHistory(machines: Machine[]): boolean {
+  return machines.some((m) =>
+    m.reasons.some((r) => /baseline|single|short/i.test(r.text) || (r.change_pct != null && /baseline/i.test(r.text))),
+  );
+}
 
 export function ScorePanel() {
   const { applyScored, refresh } = useVigil();
@@ -19,8 +47,16 @@ export function ScorePanel() {
   const [errors, setErrors] = useState<string[]>([]);
   const [result, setResult] = useState<Machine[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [activePreset, setActivePreset] = useState<string | null>(null);
   const [row, setRow] = useState({ machineID: "", volt: "", rotate: "", pressure: "", vibration: "" });
   const fileRef = useRef<HTMLInputElement>(null);
+
+  function applyPreset(p: (typeof PRESETS)[number]) {
+    setText(p.csv);
+    setErrors([]);
+    setResult(null);
+    setActivePreset(p.id);
+  }
 
   async function onUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
@@ -31,6 +67,7 @@ export function ScorePanel() {
       setText(content);
       setErrors([]);
       setResult(null);
+      setActivePreset(null);
     } catch {
       setErrors(["Could not read the selected CSV file."]);
     }
@@ -48,6 +85,7 @@ export function ScorePanel() {
     }
     setText((t) => (t.trim() ? t.replace(/\s+$/, "") + "\n" + line : line));
     setErrors([]);
+    setActivePreset(null);
     setRow({ machineID: "", volt: "", rotate: "", pressure: "", vibration: "" });
   }
 
@@ -56,7 +94,7 @@ export function ScorePanel() {
     setErrors(parsed.errors);
     setResult(null);
     if (!parsed.errors.length && parsed.rows.length === 0) {
-      setErrors(["Paste at least one row first, or press Use example."]);
+      setErrors(["Paste at least one row first, or pick a preset below."]);
       return;
     }
     if (parsed.errors.length) return;
@@ -80,6 +118,8 @@ export function ScorePanel() {
     ["pressure", "Pressure", "101.3"],
     ["vibration", "Vibration", "56.8"],
   ];
+
+  const shortBasis = result && (result.length === 1 || looksShortHistory(result));
 
   return (
     <section aria-labelledby="score-title" className="card !rounded-[20px]">
@@ -105,9 +145,24 @@ export function ScorePanel() {
             className="field font-mono text-[13px]"
             placeholder={EXAMPLE}
             value={text}
-            onChange={(e) => setText(e.target.value)}
-            aria-describedby="csv-errors"
+            onChange={(e) => {
+              setText(e.target.value);
+              setActivePreset(null);
+            }}
+            aria-describedby="csv-errors score-presets"
           />
+          <div id="score-presets" className="flex flex-wrap gap-2" aria-label="Judge presets">
+            {PRESETS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className={`chip cursor-pointer ${activePreset === p.id ? "border-ink bg-pill" : "bg-white hover:border-[#9dbfef]"}`}
+                onClick={() => applyPreset(p)}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn btn-primary" onClick={submit} disabled={busy}>
               {busy ? "Scoring..." : "Score rows"}
@@ -125,19 +180,10 @@ export function ScorePanel() {
               type="button"
               className="btn"
               onClick={() => {
-                setText(EXAMPLE);
-                setErrors([]);
-              }}
-            >
-              Use example
-            </button>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
                 setText("");
                 setErrors([]);
                 setResult(null);
+                setActivePreset(null);
               }}
             >
               Clear
@@ -187,15 +233,31 @@ export function ScorePanel() {
                 <p className="mb-2 text-sm font-medium">
                   Scored {result.length} {result.length === 1 ? "machine" : "machines"}
                 </p>
-                <ul className="flex max-h-72 flex-col gap-2 overflow-y-auto">
+                <ul className="flex max-h-72 flex-col gap-3 overflow-y-auto">
                   {result.map((m) => (
-                    <li key={m.machine_id} className="flex flex-wrap items-center gap-2 text-sm">
-                      <span className="font-mono">{machineLabel(m.machine_id)}</span>
-                      <StatusBadge status={m.status} prob={m.failure_prob} size="sm" />
-                      <span className="text-muted">{m.reasons[0]?.text}</span>
+                    <li key={m.machine_id} className="flex flex-col gap-1.5 text-sm">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono">{machineLabel(m.machine_id)}</span>
+                        <StatusBadge status={m.status} prob={m.failure_prob} size="sm" />
+                        {m.status !== "green" && m.likely_component && (
+                          <span className="chip bg-pill font-mono text-xs">{m.likely_component} likely</span>
+                        )}
+                      </div>
+                      <ul className="flex flex-col gap-0.5 text-muted">
+                        {m.reasons.slice(0, 3).map((r, i) => (
+                          <li key={i} className="leading-snug">
+                            {r.text}
+                          </li>
+                        ))}
+                      </ul>
                     </li>
                   ))}
                 </ul>
+                {shortBasis && (
+                  <p className="mt-3 text-xs text-muted">
+                    Scored from the rows you pasted (baseline used when 24h history is short).
+                  </p>
+                )}
               </div>
             )}
           </div>
