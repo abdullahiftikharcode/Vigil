@@ -516,7 +516,7 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
   const sorted = [...machines].sort((a, b) => a.machine_id - b.machine_id);
 
   return (
-    <div className="card !rounded-[20px] flex h-[clamp(460px,calc(100dvh-210px),880px)] flex-col gap-4 sm:h-[clamp(520px,calc(100dvh-180px),920px)]">
+    <div className="card !rounded-[20px] flex h-[clamp(380px,calc(100dvh-285px),720px)] flex-col gap-4 sm:h-[clamp(430px,calc(100dvh-245px),740px)]">
       <div className="flex shrink-0 flex-wrap items-center gap-3">
         <label htmlFor="machine-sel" className="text-sm font-medium">
           Machine
