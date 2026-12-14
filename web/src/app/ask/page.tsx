@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { Chat } from "@/components/Chat";
 import { SectionTitle } from "@/components/ui";
+import { ChatSkeleton } from "@/components/Skeleton";
 
 function AskInner() {
   const sp = useSearchParams();
@@ -18,7 +19,7 @@ export default function AskPage() {
       <SectionTitle sub="Answers come from the maintenance manual and this machine's repair history, with the page they came from.">
         Ask Vigil
       </SectionTitle>
-      <Suspense fallback={<p className="text-muted">Loading...</p>}>
+      <Suspense fallback={<ChatSkeleton />}>
         <AskInner />
       </Suspense>
     </div>

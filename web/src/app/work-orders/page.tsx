@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import { cn, fmtDate, machineLabel } from "@/lib/format";
 import { useVigil } from "@/lib/store";
 import { WakeStatus } from "@/components/WakeStatus";
+import { Busy, WorkOrdersSkeleton } from "@/components/Skeleton";
 import type { WorkOrder } from "@/lib/types";
 
 function Cites({ wo }: { wo: WorkOrder }) {
@@ -64,13 +65,10 @@ export default function WorkOrdersPage() {
         Work orders
       </SectionTitle>
       {loading && workOrders.length === 0 ? (
-        <div className="flex flex-col gap-4">
+        <Busy label="Loading work orders" className="flex flex-col gap-4">
           <WakeStatus className="self-start" />
-          <div className="grid gap-4 md:grid-cols-2" aria-busy="true">
-            <div className="skeleton h-48 rounded-2xl" />
-            <div className="skeleton h-48 rounded-2xl" />
-          </div>
-        </div>
+          <WorkOrdersSkeleton />
+        </Busy>
       ) : workOrders.length === 0 ? (
         <Empty title="No work orders yet">Open a machine at risk and choose Create work order, or ask Vigil about a fault.</Empty>
       ) : (
