@@ -2,7 +2,7 @@
 
 > **Rule:** **Complete and pass one stage's gate before starting the next.** Every folder owns one job ([AGENTS.md](../AGENTS.md)), links to contracts in `_shared/` instead of duplicating facts, and proves readiness via its `check.py` / `check.md`.
 >
-> **Deadlines:** Submission **14 Dec, 4:00 PM** · Code freeze **14 Dec, 5:00 PM** · Commit at least every 3 hours.
+> **Deadlines:** Submission **14 Dec, 4:00 PM** · Code freeze **14 Dec, 5:00 PM**.
 
 ---
 
@@ -80,10 +80,10 @@ Vigil/
 - **Status:** `[x] Complete`
 - **Rubric Coverage:** Failure prediction quality (**20 marks**), Level 2 "Explains why", Level 3 "Accuracy report".
 - **Completed:**
-  - Feature pipeline in [ml/features.py](file:///c:/Users/jivot/Documents/Vigil/ml/features.py), time-split training (`Jan–Aug 2015` train, `Sep–Dec 2015` test) in [ml/train.py](file:///c:/Users/jivot/Documents/Vigil/ml/train.py).
-  - Inference + plain-English `reasons` + sudden-spike guard in [ml/predict.py](file:///c:/Users/jivot/Documents/Vigil/ml/predict.py).
+  - Feature pipeline in [ml/features.py](../ml/features.py), time-split training (`Jan–Aug 2015` train, `Sep–Dec 2015` test) in [ml/train.py](../ml/train.py).
+  - Inference + plain-English `reasons` + sudden-spike guard in [ml/predict.py](../ml/predict.py).
   - Real `data/sample/` snapshot (Dec 2015 window: 96 green, 4 red) committed.
-- **Gate:** `python -m ml.check` writes `pass` to [ml/check.md](file:///c:/Users/jivot/Documents/Vigil/ml/check.md) (100 machines, single-row, unseen machine ID).
+- **Gate:** `python -m ml.check` writes `pass` to [ml/check.md](../ml/check.md) (100 machines, single-row, unseen machine ID).
 
 ---
 
@@ -91,9 +91,9 @@ Vigil/
 - **Status:** `[x] Complete`
 - **Rubric Coverage:** Manual Q&A accuracy (**20 marks**), Urdu/voice handling (**10 marks**), Level 2 "Learns from history".
 - **Completed:**
-  - Wilo manual ingested (`216` chunks) via [agent/ingest.py](file:///c:/Users/jivot/Documents/Vigil/agent/ingest.py).
+  - Wilo manual ingested (`216` chunks) via [agent/ingest.py](../agent/ingest.py).
   - Dual-provider LLM fallback (`gemini` + `groq`) and Groq Whisper Urdu transcription.
-- **Gate:** `python -m agent.check` writes `pass` to [agent/check.md](file:///c:/Users/jivot/Documents/Vigil/agent/check.md) across English, Roman Urdu, and Urdu queries with page citations.
+- **Gate:** `python -m agent.check` writes `pass` to [agent/check.md](../agent/check.md) across English, Roman Urdu, and Urdu queries with page citations.
 
 ---
 
@@ -101,7 +101,7 @@ Vigil/
 - **Status:** `[x] Complete`
 - **Rubric Coverage:** Automation: work order + alerts (**15 marks**), Level 3 Live deployment.
 - **Completed:**
-  - FastAPI endpoints + auto work orders + Telegram alerts verified by `python -m api.check` (`pass` in [api/check.md](file:///c:/Users/jivot/Documents/Vigil/api/check.md)).
+  - FastAPI endpoints + auto work orders + Telegram alerts verified by `python -m api.check` (`pass` in [api/check.md](../api/check.md)).
   - Deployed to Modal (`abdullahiftikharcode--vigil-api-web.us-east.modal.run`) with `scikit-learn==1.8.0` and Telegram secrets (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`).
   - Verified `/api/health` → `{"ok": true, "llm": "gemini", "model_ready": true}` and verified live Telegram delivery.
 - **Gate:** `python -m api.check` passes AND live `/api/health` returns `model_ready: true`.
@@ -114,7 +114,7 @@ Vigil/
 - **Completed:**
   1. **Production Frontend Cutover:** Live at `https://vigil-seven-psi.vercel.app/` pointing to `https://abdullahiftikharcode--vigil-api-web.us-east.modal.run`.
   2. **Favicon & Social Preview:** Replaced default favicon with `LogoMark` (`icon.svg`, `apple-icon`) and added `opengraph-image` + `twitter-image`.
-  3. **Voice Hardening & Live Transcription:** Locked speech transcription strictly to English and Urdu (zero Hindi/Devanagari leaks), added `Auto (EN/UR)` / `English` / `اردو` selector, and added live streaming browser transcription in [Chat.tsx](file:///c:/Users/jivot/Documents/Vigil/web/src/components/Chat.tsx).
+  3. **Voice Hardening & Live Transcription:** Locked speech transcription strictly to English and Urdu (zero Hindi/Devanagari leaks), added `English` / `اردو` selector, and added live streaming browser transcription in [Chat.tsx](../web/src/components/Chat.tsx).
   4. **Responsive & Build Gate:** `npm run lint`, `npx tsc --noEmit`, and `npm run build` all pass with zero errors.
 
 ---
@@ -134,10 +134,10 @@ Vigil/
 - **Rubric Coverage:** Code quality, README & architecture (**10 marks**), Business impact & pitch (**10 marks**).
 - **Morning planning (14 Dec):** Priority order is (1) README polish already mostly done → (2) write a timed demo runbook → (3) record Clueso/demo footage → (4) 5-slide deck → (5) public repo + form. Keep product code frozen unless a judge-blocking bug appears.
 - **Tasks:**
-  1. **Finalize [README.md](file:///c:/Users/jivot/Documents/Vigil/README.md):** Architecture diagram, live public links, local setup steps, model evaluation metrics (`ml/artifacts/metrics.json`), and full team member credits/ownership.
+  1. **Finalize [README.md](../README.md):** Architecture diagram, live public links, local setup steps, model evaluation metrics (`ml/artifacts/metrics.json`), and full team member credits/ownership.
   2. **Security Audit:** Run `git status` and `git log` check to guarantee `.env`, `*.key`, and `data/raw/` were never committed.
   3. **Make GitHub Repo Public** (repo owner).
-  4. **Record 3-Minute Demo Video:** Show live dashboard -> spiked sensor row -> auto work order + Telegram alert -> Urdu voice Q&A with manual page citations -> `/model` metrics.
-  5. **Build 5-Slide Pitch Deck:** `Problem -> Solution -> Demo -> Tech -> Impact`.
+  4. **Record 3-Minute Demo Video:** Follow [demo-runbook.md](demo-runbook.md) — live dashboard → spiked sensor row → auto work order + Telegram/WhatsApp alert → Urdu voice Q&A with manual page citations → `/model` metrics.
+  5. **Build 5-Slide Pitch Deck:** Follow [pitch-outline.md](pitch-outline.md) — `Problem -> Solution -> Demo -> Tech -> Impact`.
   6. **Final Push & Code Freeze:** Push final docs/README before **4:00 PM** submission; zero commits after **5:00 PM**.
 - **Gate:** Submission form sent with public GitHub link, live app URL, 3-minute demo video, and 5-slide deck before 4:00 PM.

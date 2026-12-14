@@ -19,3 +19,6 @@ agent/index/
 
 # api runtime state
 api/data/
+
+# local Clueso demo captures / pitch media (not product code)
+clueso-assets/

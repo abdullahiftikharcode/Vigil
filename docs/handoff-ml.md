@@ -106,7 +106,7 @@ It runs `predict()` on 100 machines (with and without errors), on a **single new
 1. Accept the GitHub collaborator invite, then `git clone https://github.com/abdullahiftikharcode/Vigil.git`.
 2. `git checkout -b ml`, and work only on this branch.
 3. Commit small and often, under **your own** GitHub account.
-4. **Merge to `main` with a PR at least every 3 hours** (a hackathon rule), and only when `ml/check.md` says `pass`.
+4. Merge to `main` with a PR only when `ml/check.md` says `pass`.
 5. Never commit `data/raw/`, `.env`, or any API key. Both are in `.gitignore`.
 
 ---

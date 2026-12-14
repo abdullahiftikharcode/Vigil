@@ -1,6 +1,6 @@
 # Handoff: agent, API, web and deploy (from Ahmad)
 
-Written 13 Dec 2026, late night. Submission is 14 Dec, 4:00 PM; code freeze 5:00 PM. Commit at least every 3 hours. Never commit `.env` or keys.
+Written 13 Dec 2026, late night. Submission is 14 Dec, 4:00 PM; code freeze 5:00 PM. Never commit `.env` or keys.
 
 ## Live
 - App (Vercel, project `vigil`): https://vigil-seven-psi.vercel.app
