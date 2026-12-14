@@ -209,4 +209,4 @@ Vigil follows **ICM (Interpretable Context Methodology)**: every module owns one
 
 ## License
 
-Built for The Infinity Hack '26 (AI Track). No separate `LICENSE` file is currently attached; contact the authors before redistributing.
+Built for The Infinity Hack '26 (AI Track). No separate `LICENSE` file is currently attached; contact the authors before redistributing
