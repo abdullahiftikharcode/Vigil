@@ -9,7 +9,7 @@ const mono = JetBrains_Mono({ variable: "--font-jetbrains-mono", subsets: ["lati
 const urdu = Noto_Nastaliq_Urdu({ variable: "--font-noto-urdu", subsets: ["arabic"], display: "swap" });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://vigil-seven-psi.vercel.app"),
+  metadataBase: new URL("https://vigil-factory.vercel.app"),
   title: "Vigil, an AI maintenance engineer",
   description:
     "Vigil predicts machine failures 24 hours ahead, answers in Urdu or English, and writes the work order for you.",
@@ -21,7 +21,7 @@ export const metadata: Metadata = {
     title: "Vigil — AI maintenance engineer for Pakistani factories",
     description:
       "Vigil predicts machine failures 24 hours ahead, answers in Urdu or English, and writes the work order for you.",
-    url: "https://vigil-seven-psi.vercel.app",
+    url: "https://vigil-factory.vercel.app",
     siteName: "Vigil",
     type: "website",
   },

@@ -8,7 +8,7 @@ Deadlines: **submit by 14 Dec 4:00 PM** · **code freeze 5:00 PM**.
 | Item | Status | Where |
 |---|---|---|
 | Public GitHub repo + README (setup, architecture, team) | **BLOCKER — still private** | Owner must flip [abdullahiftikharcode/Vigil](https://github.com/abdullahiftikharcode/Vigil) → **Public** |
-| Live app link | ✅ Ready | https://vigil-seven-psi.vercel.app/ |
+| Live app link | ✅ Ready | https://vigil-factory.vercel.app/ |
 | Live API health | ✅ Ready (`model_ready: true`) | https://abdullahiftikharcode--vigil-api-web.us-east.modal.run/api/health |
 | 3-minute demo video | ✅ Ready | [Vimeo](https://vimeo.com/1255080591) · [Google Drive](https://drive.google.com/file/d/1ghKa_l541vilvcoJImWkOp2Vk7TSKquo/view?usp=sharing) |
 | 5-slide pitch deck | ✅ Ready (uncommitted locally) | [`Vigil-pitch-deck.pdf`](Vigil-pitch-deck.pdf) |

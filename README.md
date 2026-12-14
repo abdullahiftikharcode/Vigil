@@ -7,7 +7,7 @@
 **Vigil is the AI maintenance engineer for Pakistani factories that predicts failures 24 hours ahead, guides repairs in Urdu or English, and automates work orders and alerts.**
 
 <p align="center">
-  <a href="https://vigil-seven-psi.vercel.app/"><img src="https://img.shields.io/badge/Live_App-vigil-A7F374?style=flat&labelColor=1F201C" alt="Live App"></a>
+  <a href="https://vigil-factory.vercel.app/"><img src="https://img.shields.io/badge/Live_App-vigil-A7F374?style=flat&labelColor=1F201C" alt="Live App"></a>
   <a href="https://abdullahiftikharcode--vigil-api-web.us-east.modal.run/api/health"><img src="https://img.shields.io/badge/API-Modal_FastAPI-CEE3FF?style=flat&labelColor=1F201C" alt="Live API"></a>
   <a href="https://vimeo.com/1255080591"><img src="https://img.shields.io/badge/Demo_Video-Vimeo-1AB7EA?style=flat&labelColor=1F201C" alt="Demo Video on Vimeo"></a>
   <a href="ml/artifacts/metrics.json"><img src="https://img.shields.io/badge/Test_F1-0.974-0E9F6E?style=flat&labelColor=1F201C" alt="Test F1 0.974"></a>
@@ -18,7 +18,7 @@
 Built for **The Infinity Hack '26 (AI Track)**, Vigil replaces paper registers, unread 500-page English manuals, and reactive breakdowns with a live health dashboard, a page-cited RAG technician assistant, and zero-touch supervisor alerts via Telegram and WhatsApp.
 
 > [!NOTE]
-> **Live Demo:** Open **[vigil-seven-psi.vercel.app](https://vigil-seven-psi.vercel.app/)** (first backend wake after 5 idle minutes takes ~25 s on Modal free tier while preloading the manual index; the dashboard shows a live wake status indicator).
+> **Live Demo:** Open **[vigil-factory.vercel.app](https://vigil-factory.vercel.app/)** (first backend wake after 5 idle minutes takes ~25 s on Modal free tier while preloading the manual index; the dashboard shows a live wake status indicator).
 >
 > **3-minute demo video:** [Vimeo](https://vimeo.com/1255080591) · [Google Drive](https://drive.google.com/file/d/1ghKa_l541vilvcoJImWkOp2Vk7TSKquo/view?usp=sharing) · Pitch deck: [`docs/Vigil-pitch-deck.pdf`](docs/Vigil-pitch-deck.pdf)
 
@@ -26,7 +26,7 @@ Built for **The Infinity Hack '26 (AI Track)**, Vigil replaces paper registers, 
 
 ## Screenshots
 
-Captured at **1920×1080** from the live app ([vigil-seven-psi.vercel.app](https://vigil-seven-psi.vercel.app/)) against the Modal API — same sample fleet scoring, open work orders, and a completed Urdu Ask turn with manual citations.
+Captured at **1920×1080** from the live app ([vigil-factory.vercel.app](https://vigil-factory.vercel.app/)) against the Modal API — same sample fleet scoring, open work orders, and a completed Urdu Ask turn with manual citations.
 
 <p align="center">
   <img src="docs/assets/screenshots/01-dashboard.png" alt="Vigil dashboard — 100 machines, risk filter, KPI cards" width="900">

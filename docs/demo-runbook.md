@@ -1,7 +1,7 @@
 # Vigil — Judge Demo Runbook (≈2:40)
 
 Planning / demo narrative with Faizan (Stage 6). Live surfaces:
-- App: https://vigil-seven-psi.vercel.app/
+- App: https://vigil-factory.vercel.app/
 - API health: https://abdullahiftikharcode--vigil-api-web.us-east.modal.run/api/health
 - Recorded demo: [Vimeo](https://vimeo.com/1255080591) · [Google Drive](https://drive.google.com/file/d/1ghKa_l541vilvcoJImWkOp2Vk7TSKquo/view?usp=sharing)
 

@@ -112,7 +112,7 @@ Vigil/
 - **Status:** `[x] Complete`
 - **Rubric Coverage:** Ease of use & live demo (**15 marks**), Health dashboard, Urdu voice UI.
 - **Completed:**
-  1. **Production Frontend Cutover:** Live at `https://vigil-seven-psi.vercel.app/` pointing to `https://abdullahiftikharcode--vigil-api-web.us-east.modal.run`.
+  1. **Production Frontend Cutover:** Live at `https://vigil-factory.vercel.app/` pointing to `https://abdullahiftikharcode--vigil-api-web.us-east.modal.run`.
   2. **Favicon & Social Preview:** Replaced default favicon with `LogoMark` (`icon.svg`, `apple-icon`) and added `opengraph-image` + `twitter-image`.
   3. **Voice Hardening & Live Transcription:** Locked speech transcription strictly to English and Urdu (zero Hindi/Devanagari leaks), added `English` / `اردو` selector, and added live streaming browser transcription in [Chat.tsx](../web/src/components/Chat.tsx).
   4. **Responsive & Build Gate:** `npm run lint`, `npx tsc --noEmit`, and `npm run build` all pass with zero errors.
@@ -122,7 +122,7 @@ Vigil/
 ### Stage 5 — Judging Readiness & Warm-Container Hardening (`api/modal_app.py`)
 - **Status:** `[x] Complete` *(flip `min_containers=1` in `api/modal_app.py` right before judging)*
 - **Completed:**
-  1. **Adversarial Smoke Tests on Live URL:** Verified `/api/health` (`model_ready: true`), `https://vigil-seven-psi.vercel.app/` (`200`, `icon.svg`, `opengraph-image`), unseen `en` / `roman_ur` / `ur` manual Q&A with page citations, single-row spiked scoring (`12 -> red 0.8367`), and unseen machine ID (`999 -> green 0.0506`).
+  1. **Adversarial Smoke Tests on Live URL:** Verified `/api/health` (`model_ready: true`), `https://vigil-factory.vercel.app/` (`200`, `icon.svg`, `opengraph-image`), unseen `en` / `roman_ur` / `ur` manual Q&A with page citations, single-row spiked scoring (`12 -> red 0.8367`), and unseen machine ID (`999 -> green 0.0506`).
   2. **All Folder Checks Passing:** `python -m ml.check`, `python -m agent.check`, `python -m api.check`, and `web/` build all exit `0`.
   3. **Warm Container Note:** `min_containers=0` is kept while idle to save credits; flip to `min_containers=1` and redeploy 10 min before judging (~$0.11/hr), then revert to `0` afterwards.
 

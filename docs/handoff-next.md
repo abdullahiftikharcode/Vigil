@@ -3,7 +3,7 @@
 Written 13 Dec 2026, late night. Submission is 14 Dec, 4:00 PM; code freeze 5:00 PM. Never commit `.env` or keys.
 
 ## Live
-- App (Vercel, project `vigil`): https://vigil-seven-psi.vercel.app
+- App (Vercel, project `vigil-factory`): https://vigil-factory.vercel.app
 - API (Modal app `vigil-api`, workspace `abdullahiftikharcode`): https://abdullahiftikharcode--vigil-api-web.us-east.modal.run
 - Vercel is NOT linked to GitHub. Redeploy from `web/` with `npx vercel --prod`, which needs Ahmad's Vercel login, or make your own Vercel project and set `NEXT_PUBLIC_API_URL` to the API URL.
 

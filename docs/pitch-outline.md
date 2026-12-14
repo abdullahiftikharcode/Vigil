@@ -24,4 +24,4 @@ Target: ~30–40 s spoken per slide. Keep product UI for the live demo, not scre
 
 ## Slide 5 — Impact & ask
 - Less unplanned downtime, faster first-time fixes on the floor, zero-touch supervisor alerts.
-- Live: `vigil-seven-psi.vercel.app` · public GitHub · under-3-minute demo video.
+- Live: `vigil-factory.vercel.app` · public GitHub · under-3-minute demo video.
