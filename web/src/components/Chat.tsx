@@ -229,6 +229,7 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
   const chunks = useRef<Blob[]>([]);
   const nextId = useRef(1);
   const endRef = useRef<HTMLDivElement>(null);
+  const logRef = useRef<HTMLDivElement>(null);
   const machineRef = useRef<number | "">(machineId);
   const voiceLangRef = useRef<"en" | "ur">(voiceLang);
 
@@ -327,8 +328,13 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
   }
 
   useEffect(() => {
-    if (msgs.length === 0) return; // don't scroll the page on first load
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    if (msgs.length === 0) return; // don't scroll on first load
+    const el = logRef.current;
+    if (el) {
+      el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    } else {
+      endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
   }, [msgs, busy]);
 
   async function send(text: string) {
@@ -508,8 +514,8 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
   const sorted = [...machines].sort((a, b) => a.machine_id - b.machine_id);
 
   return (
-    <div className="card !rounded-[20px] flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
+    <div className="card !rounded-[20px] flex h-[clamp(380px,calc(100dvh-285px),720px)] flex-col gap-4 sm:h-[clamp(430px,calc(100dvh-245px),740px)]">
+      <div className="flex shrink-0 flex-wrap items-center gap-3">
         <label htmlFor="machine-sel" className="text-sm font-medium">
           Machine
         </label>
@@ -701,7 +707,13 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
         </div>
       )}
 
-      <div className="flex min-h-[260px] flex-col gap-3" role="log" aria-live="polite" aria-label="Conversation">
+      <div
+        ref={logRef}
+        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain pr-1.5"
+        role="log"
+        aria-live="polite"
+        aria-label="Conversation"
+      >
         {msgs.length === 0 && (
           <div className="flex flex-1 flex-col items-start justify-center gap-3 py-6">
             <p className="text-lg font-medium tracking-tight">Describe the problem in Urdu, Roman Urdu or English.</p>
@@ -788,7 +800,7 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
       )}
 
       <form
-        className="flex gap-2.5"
+        className="flex shrink-0 gap-2.5"
         onSubmit={(e) => {
           e.preventDefault();
           void send(input);
