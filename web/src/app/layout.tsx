@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter_Tight, JetBrains_Mono, Noto_Nastaliq_Urdu } from "next/font/google";
 import "./globals.css";
 import { Nav } from "@/components/Nav";
+import { GridBackground } from "@/components/GridBackground";
 import { VigilProvider } from "@/lib/store";
 
 const inter = Inter_Tight({ variable: "--font-inter-tight", subsets: ["latin"], display: "swap" });
@@ -37,7 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning className={`${inter.variable} ${mono.variable} ${urdu.variable}`}>
       <body suppressHydrationWarning className="relative min-h-screen overflow-x-hidden">
-        <div className="grid-bg" aria-hidden="true" />
+        <GridBackground />
         <VigilProvider>
           <a
             href="#main"

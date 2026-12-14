@@ -58,9 +58,10 @@ body {
   background-image:
     linear-gradient(rgba(31, 32, 28, 0.04) 1px, transparent 1px),
     linear-gradient(90deg, rgba(31, 32, 28, 0.04) 1px, transparent 1px);
-  background-size: 32px 32px;
-  -webkit-mask-image: radial-gradient(ellipse 70% 80% at 50% 0%, #000 30%, transparent 80%);
-  mask-image: radial-gradient(ellipse 70% 80% at 50% 0%, #000 30%, transparent 80%);
+  background-size: 24px 24px;
+  /* Edge to edge like jam.dev: full width, fading out towards the bottom only. */
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.55), #000 28%, #000 62%, transparent);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.55), #000 28%, #000 62%, transparent);
 }
 
 @layer base {
