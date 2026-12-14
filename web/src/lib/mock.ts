@@ -372,7 +372,7 @@ function defaultMockCfg(): RuntimeConfig {
     waha_session: "default",
     waha_chat_ids: [],
     waha_api_key: "",
-    default_voice_lang: "auto",
+    default_voice_lang: "en",
   };
 }
 let mockCfg: RuntimeConfig = defaultMockCfg();

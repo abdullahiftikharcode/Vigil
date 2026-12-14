@@ -473,7 +473,6 @@ export default function SettingsPage() {
                   <div className="inline-flex flex-wrap gap-1 rounded-xl border border-line bg-surface p-1" role="group" aria-label="Default voice language">
                     {(
                       [
-                        ["auto", "Auto (EN / UR)"],
                         ["en", "English"],
                         ["ur", "اردو"],
                       ] as const
@@ -482,10 +481,10 @@ export default function SettingsPage() {
                         key={val}
                         type="button"
                         onClick={() => setCfg({ ...cfg, default_voice_lang: val })}
-                        aria-pressed={cfg.default_voice_lang === val}
+                        aria-pressed={(cfg.default_voice_lang === "ur" ? "ur" : "en") === val}
                         className={cn(
                           "cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
-                          cfg.default_voice_lang === val
+                          (cfg.default_voice_lang === "ur" ? "ur" : "en") === val
                             ? "bg-white text-ink shadow-[0_1px_2px_rgba(31,32,28,0.1)]"
                             : "text-muted hover:text-ink",
                           val === "ur" && "urdu !leading-none py-1.5",

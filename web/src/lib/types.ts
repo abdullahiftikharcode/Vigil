@@ -129,7 +129,7 @@ export type RuntimeConfig = {
   waha_session: string;
   waha_chat_ids: string[];
   waha_api_key: string;
-  default_voice_lang: "auto" | "en" | "ur";
+  default_voice_lang: "en" | "ur";
 };
 
 export type ConfigResponse = {

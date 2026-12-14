@@ -73,7 +73,7 @@ def defaults() -> dict[str, Any]:
         "waha_session": (os.getenv("WAHA_SESSION") or "default").strip() or "default",
         "waha_chat_ids": _clean_list(env_wa) if env_wa else [],
         "waha_api_key": "",
-        "default_voice_lang": "auto",
+        "default_voice_lang": "en",
     }
 
 
@@ -132,7 +132,7 @@ def _merge_into(target: dict[str, Any], patch: dict[str, Any]) -> None:
         if val != "__KEEP__":
             target["waha_api_key"] = val
 
-    if patch.get("default_voice_lang") in ("auto", "en", "ur"):
+    if patch.get("default_voice_lang") in ("en", "ur"):
         target["default_voice_lang"] = patch["default_voice_lang"]
 
 

@@ -198,12 +198,12 @@ function AnswerCard({ msg, selectedMachineId }: { msg: Extract<Msg, { role: "ass
 export function Chat({ initialMachine }: { initialMachine?: number }) {
   const { machines } = useVigil();
   const [machineId, setMachineId] = useState<number | "">(initialMachine ?? "");
-  const [voiceLang, setVoiceLang] = useState<"auto" | "en" | "ur">(() => {
+  const [voiceLang, setVoiceLang] = useState<"en" | "ur">(() => {
     if (typeof window !== "undefined") {
       const saved = localStorage.getItem("vigil_voice_lang");
-      if (saved === "auto" || saved === "en" || saved === "ur") return saved;
+      if (saved === "en" || saved === "ur") return saved;
     }
-    return "auto";
+    return "en";
   });
   const [input, setInput] = useState("");
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -230,7 +230,7 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
   const nextId = useRef(1);
   const endRef = useRef<HTMLDivElement>(null);
   const machineRef = useRef<number | "">(machineId);
-  const voiceLangRef = useRef<"auto" | "en" | "ur">(voiceLang);
+  const voiceLangRef = useRef<"en" | "ur">(voiceLang);
 
   useEffect(() => {
     machineRef.current = machineId;
@@ -404,8 +404,7 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
           const sr = new SR();
           sr.continuous = true;
           sr.interimResults = true;
-          // Web Speech requires one fixed locale: only pin ur-PK when Urdu is explicitly chosen,
-          // so Auto mode never renders spoken English in Urdu script before Whisper refines it.
+          // Both live browser SpeechRecognition and backend Whisper use this single selected locale.
           sr.lang = voiceLangRef.current === "ur" ? "ur-PK" : "en-US";
           sr.onresult = (ev) => {
             let txt = "";
@@ -535,8 +534,7 @@ export function Chat({ initialMachine }: { initialMachine?: number }) {
           <div className="flex items-center gap-1 rounded-xl border border-line bg-surface p-1" role="group" aria-label="Voice language">
             {(
               [
-                ["auto", "Auto"],
-                ["en", "EN"],
+                ["en", "English"],
                 ["ur", "اردو"],
               ] as const
             ).map(([val, label]) => (
